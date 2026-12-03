@@ -14,7 +14,7 @@ import pandas as pd
 from src.models.mssv import MSSVParams, MSSVModel
 from src.filters.pmcmc.pg import ParticleGibbsSampler
 from src.filters.smc.bootstrap_pf import BootstrapParticleFilter
-from src.filters.smc.resampling import systematic_resampling
+from src.filters.smc.resampling import multinomial_resampling
 from src.diagnostics.plotting_pg import plot_traceplots, plot_histograms
 from src.utils.utils import ROOT_DIR
 
@@ -97,7 +97,7 @@ def main():
     logger.info("-" * 60)
 
     # BPF initialization
-    bpf = BootstrapParticleFilter(model, N, resampler=systematic_resampling)
+    bpf = BootstrapParticleFilter(model, N, resampler=multinomial_resampling)
     logger.info(f"Initialized Bootstrap Particle Filter")
     logger.info(f"N = {N}")
 

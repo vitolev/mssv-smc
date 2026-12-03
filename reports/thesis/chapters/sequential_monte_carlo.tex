@@ -603,8 +603,16 @@ Consider particles $X^{(1)},\ldots,X^{(N)}$ with normalized weights $\tilde{w}^{
     where the expectation is taken with respect to the randomness introduced by resampling.
 \end{definition}
 
-The unbiasedness condition states that, on average, each particle is copied a number of times proportional to its weight. The most common resampling schemes are multinomial, stratified, systematic and residual resampling, which are all unbiased. 
-Systematic resampling is used in this thesis. It requires only one uniform random variable and $O(N)$ operations, and it typically introduces less additional variance than multinomial resampling.
+The unbiasedness condition states that, on average, each particle is copied a number of times proportional to its weight. The most common unbiased schemes are the following \cite[Chapter~9]{chopin2020smc}. The first three draw $N$ points $V^{(1)},\ldots,V^{(N)}\in[0,1)$ and assign to each point the index $j$ with $F_{j-1}\le V^{(i)}<F_j$, where $F_j=\sum_{k=1}^{j}\tilde{w}^{(k)}$ and $F_0=0$.
+\begin{itemize}
+    \item \emph{Multinomial}: independent points $V^{(i)}\sim\mathcal{U}(0,1)$, so the ancestor indices are i.i.d.\ with $P(A^{(i)}=j)=\tilde{w}^{(j)}$.
+    \item \emph{Stratified}: one point in each stratum, $V^{(i)}=(i-1+U^{(i)})/N$ with independent $U^{(i)}\sim\mathcal{U}(0,1)$.
+    \item \emph{Systematic}: as stratified, but with a single $U\sim\mathcal{U}(0,1)$ shared by all strata.
+    \item \emph{Residual}: each particle $j$ is first copied $\lfloor N\tilde{w}^{(j)}\rfloor$ times, and the remaining indices are drawn by multinomial resampling with probabilities proportional to $N\tilde{w}^{(j)}-\lfloor N\tilde{w}^{(j)}\rfloor$.
+\end{itemize}
+All four take $O(N)$ operations. Multinomial resampling adds the most variance, while the other three spread the copies more evenly. Systematic resampling needs only one uniform random variable and typically performs best in practice.
+
+In this thesis, systematic resampling is used in all particle filters, with one exception. The conditional particle filter of particle Gibbs (Section~\ref{sec:conditional_particle_filter}) uses multinomial resampling, because it requires drawing the ancestor indices conditionally on the ancestor index of one fixed particle, which is straightforward only when the indices are independent.
 
 Resampling replaces the weighted particles by equally weighted ones. In terms of empirical distributions, the self-normalized weighted empirical distribution is replaced by the \emph{resampled empirical distribution},
 \begin{equation}
@@ -1347,5 +1355,262 @@ Since $M$ is typically much larger than $N$, the output usually dominates. If on
 
 \section{Particle Gibbs}
 \label{sec:particle_gibbs}
+PMMH targets the joint posterior~\eqref{eq:joint_posterior} by proposing the parameters and the latent states together and accepting or rejecting them jointly. Particle Gibbs (PG) \cite{andrieu2010particle} takes a different route. It alternates between updating the latent states given the parameters and updating the parameters given the latent states, that is, between draws from
+\begin{equation}
+    p(x_{0:T}\mid y_{1:T},\theta) \qquad \text{and} \qquad p(\theta\mid x_{0:T},y_{1:T}).
+    \label{eq:ideal_gibbs}
+\end{equation}
+This is an instance of the Gibbs sampler. The second conditional is often easy to sample from, because given the whole trajectory, the parameters enter the joint density~\eqref{eq:joint_density} only through simple, often conjugate, factors. For the MSSV model, this is the case for all parameters except the persistence $\phi$ (Section~\ref{sec:mssv_conditionals}). The first conditional is the smoothing distribution, which cannot be sampled exactly for nonlinear state-space models such as the MSSV model.
+
+An obvious idea is to run a particle filter at $\theta$ and to select one trajectory according to its weight. As explained after Theorem~\ref{thm:pmmh_joint}, however, a trajectory selected from an ordinary run of the filter is not an exact draw from $p(x_{0:T}\mid y_{1:T},\theta)$ for a finite $N$, and a Gibbs sampler built on such draws would not target the joint posterior. PG instead uses the \emph{conditional particle filter}, a modification of the particle filter in which one particle is fixed to the current trajectory of the chain. As we will show, the resulting chain targets the exact joint posterior for every number of particles, just like PMMH.
+
+\subsection{Gibbs sampler}
+\label{sec:gibbs_sampler}
+As in Section~\ref{sec:markov_chains}, we first consider a generic setting. Let $\pi(\xi,\zeta)$ be a probability density on a product space, where both $\xi$ and $\zeta$ may consist of several components, with marginal $\pi(\zeta) = \int\pi(\xi,\zeta)\,\mathrm{d}\xi$ and conditional densities
+\begin{equation}
+    \pi(\xi\mid\zeta) = \frac{\pi(\xi,\zeta)}{\pi(\zeta)}, \qquad \pi(\zeta\mid\xi) = \frac{\pi(\xi,\zeta)}{\pi(\xi)}.
+\end{equation}
+
+\begin{definition}
+    \label{def:gibbs_sampler}
+    The (two-block, systematic scan) \emph{Gibbs sampler} with target $\pi$ generates a Markov chain $(\xi_m,\zeta_m)_{m\ge0}$ by drawing, at every iteration $m\ge1$,
+    \begin{equation}
+        \xi_m\sim\pi(\cdot\mid\zeta_{m-1}), \qquad \zeta_m\sim\pi(\cdot\mid\xi_m).
+    \end{equation}
+\end{definition}
+
+Each draw updates one block from its conditional distribution given the current value of the other block. The following proposition shows that the exact conditional draw can be replaced by any update that leaves the conditional distribution invariant.
+
+\begin{proposition}
+    \label{prop:gibbs_invariance}
+    Let $K_\zeta(\xi'\mid\xi)$ be a transition density in $\xi$ that leaves $\pi(\cdot\mid\zeta)$ invariant for every $\zeta$. Then the transition density
+    \begin{equation}
+        K(\xi',\zeta'\mid\xi,\zeta) = K_\zeta(\xi'\mid\xi)\,\delta(\zeta'-\zeta),
+        \label{eq:partial_update_kernel}
+    \end{equation}
+    which updates $\xi$ and leaves $\zeta$ unchanged, leaves $\pi$ invariant. Moreover, if two transition densities $K_1$ and $K_2$ both leave $\pi$ invariant, then so does their composition $K_2\circ K_1$, which first applies $K_1$ and then $K_2$.
+\end{proposition}
+\begin{proof}
+    Using $\pi(\xi,\zeta) = \pi(\zeta)\,\pi(\xi\mid\zeta)$ and the defining property of the Dirac delta,
+    \begin{align}
+        \iint \pi(\xi,\zeta)\,K_\zeta(\xi'\mid\xi)\,\delta(\zeta'-\zeta)\,\mathrm{d}\xi\,\mathrm{d}\zeta &= \pi(\zeta')\int\pi(\xi\mid\zeta')\,K_{\zeta'}(\xi'\mid\xi)\,\mathrm{d}\xi \\
+        &= \pi(\zeta')\,\pi(\xi'\mid\zeta') = \pi(\xi',\zeta'),
+    \end{align}
+    where the invariance of $\pi(\cdot\mid\zeta')$ for $K_{\zeta'}$ has been used. For the second claim, write $\vartheta = (\xi,\zeta)$. The composition has the transition density $(K_2\circ K_1)(\vartheta''\mid\vartheta) = \int K_2(\vartheta''\mid\vartheta')\,K_1(\vartheta'\mid\vartheta)\,\mathrm{d}\vartheta'$, so
+    \begin{align}
+        \int\pi(\vartheta)\,(K_2\circ K_1)(\vartheta''\mid\vartheta)\,\mathrm{d}\vartheta &= \int\left(\int\pi(\vartheta)\,K_1(\vartheta'\mid\vartheta)\,\mathrm{d}\vartheta\right)K_2(\vartheta''\mid\vartheta')\,\mathrm{d}\vartheta' \\
+        &= \int\pi(\vartheta')\,K_2(\vartheta''\mid\vartheta')\,\mathrm{d}\vartheta' = \pi(\vartheta''),
+    \end{align}
+    where the order of integration may be exchanged because all integrands are non-negative.
+\end{proof}
+
+The exact conditional draw is the special case $K_\zeta(\xi'\mid\xi) = \pi(\xi'\mid\zeta)$, which does not depend on $\xi$ and trivially leaves $\pi(\cdot\mid\zeta)$ invariant, since $\int\pi(\xi\mid\zeta)\,\pi(\xi'\mid\zeta)\,\mathrm{d}\xi = \pi(\xi'\mid\zeta)$. Applying Proposition~\ref{prop:gibbs_invariance} to both blocks in turn shows that $\pi$ is an invariant density of the Gibbs sampler. 
+The same argument applies to more than two blocks, each of which is updated given the current values of all the others. In contrast to Metropolis-Hastings, every draw is accepted. 
+
+Proposition~\ref{prop:gibbs_invariance} also justifies \emph{Metropolis-within-Gibbs}: if a conditional $\pi(\cdot\mid\zeta)$ cannot be sampled from, the block $\xi$ can instead be updated by a Metropolis-Hastings step with target $\pi(\cdot\mid\zeta)$, which leaves this conditional invariant by Theorem~\ref{thm:mh_detailed_balance}.
+
+\subsection{Conditional particle filter}
+\label{sec:conditional_particle_filter}
+Throughout this subsection, the parameters $\theta$ are fixed, and the bootstrap particle filter with multinomial resampling (Section~\ref{sec:resampling}) is used, so the probability mass function in~\eqref{eq:pf_auxiliary_density} is
+\begin{equation}
+    r\left(a_{t-1}^{(1:N)}\mid x_{t-1}^{(1:N)},\theta\right) = \prod_{i=1}^{N}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}, \qquad t=2,\ldots,T.
+\end{equation}
+
+The conditional particle filter (CPF) takes as input a \emph{reference trajectory} $x^*_{0:T}$. It runs the bootstrap filter with $N-1$ free particles, while particle $1$ is set to $x_t^*$ and its ancestor index to $1$ at every time step, so that its trajectory is the reference trajectory. The reference takes part in the weighting and resampling like any other particle, so the free particles can descend from it. At the end, one trajectory is selected as in~\eqref{eq:trajectory_selection}. The procedure is given in Algorithm~\ref{alg:conditional_particle_filter}.
+
+\begin{algorithm}
+\caption{Conditional bootstrap particle filter}
+\label{alg:conditional_particle_filter}
+\begin{algorithmic}[1]
+    \REQUIRE Observations $y_{1:T}$, number of particles $N$, parameters $\theta$, reference trajectory $x^*_{0:T}$, and model densities $\chi$, $p$, $f$.
+    \STATE Set $X_0^{(1)} = x_0^*$ and sample $X_0^{(i)} \sim \chi(x_0\mid\theta)$ for $i=2,\ldots,N$.
+    \STATE Set $A_0^{(i)} = i$ for $i=1,\ldots,N$.
+    \FOR{$t=1,\ldots,T$}
+        \STATE Set $X_t^{(1)} = x_t^*$ and propagate $X_t^{(i)} \sim p(\cdot \mid X_{t-1}^{(A_{t-1}^{(i)})}, \theta)$ for $i=2,\ldots,N$.
+        \STATE Compute $\alpha_t^{(i)} = f(y_t \mid X_t^{(i)}, \theta)$ for $i=1,\ldots,N$.
+        \STATE Normalize $\tilde{w}_t^{(i)} = \alpha_t^{(i)} / \sum_{j=1}^{N} \alpha_t^{(j)}$ for $i=1,\ldots,N$.
+        \STATE Conditional resampling: set $A_t^{(1)} = 1$ and draw $A_t^{(i)}$ for $i=2,\ldots,N$ independently with $P(A_t^{(i)}=j) = \tilde{w}_t^{(j)}$.
+    \ENDFOR
+    \STATE Draw $B$ with $P(B=b) = \tilde{w}_T^{(b)}$.
+    \RETURN Trajectory $X_{0:T}^{(B)}$, obtained by following the ancestor indices backwards from $X_T^{(B)}$.
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:conditional_particle_filter} differs from Algorithm~\ref{alg:bootstrap_particle_filter} only in the treatment of particle $1$. The returned trajectory is either the reference trajectory, a completely new trajectory, or a mixture of both: a free particle that descends from the reference at some time $s$ coincides with the reference up to time $s$ and follows a new path afterwards.
+
+To show that the conditional particle filter leaves the smoothing distribution invariant, we return to the extended target of PMMH. Let $U = (X_{0:T}^{(1:N)},A_{1:T-1}^{(1:N)})$ be all the random variables of one run of the bootstrap filter, as in Section~\ref{sec:pmmh}, with density $\psi(u\mid\theta)$ given by~\eqref{eq:pf_auxiliary_density}, and let $b\in\{1,\ldots,N\}$ be the index of a selected trajectory. Dividing~\eqref{eq:extended_target_index} by the posterior $p(\theta\mid y_{1:T})$ gives, for a fixed $\theta$, the density
+\begin{equation}
+    \bar{\pi}(u,b\mid\theta) = \frac{\psi(u\mid\theta)\,\hat{Z}(\theta,u)\,\tilde{w}_T^{(b)}(\theta,u)}{p(y_{1:T}\mid\theta)}.
+    \label{eq:extended_target_conditional}
+\end{equation}
+The proof of Theorem~\ref{thm:pmmh_joint} already describes this density. Let $g$ be a non-negative function of $(\theta,x_{0:T})$. For $(U,B)\sim\bar{\pi}(u,b\mid\theta)$,
+\begin{align*}
+    E\left[g\left(\theta,X_{0:T}^{(B)}\right)\right] &= \int\sum_{b=1}^{N}g\left(\theta,x_{0:T}^{(b)}\right)\bar{\pi}(u,b\mid\theta)\,\mathrm{d}u \\
+    &= \frac{1}{p(y_{1:T}\mid\theta)}\int\psi(u\mid\theta)\,\hat{Z}(\theta,u)\sum_{b=1}^{N}\tilde{w}_T^{(b)}(\theta,u)\,g\left(\theta,x_{0:T}^{(b)}\right)\mathrm{d}u \\
+    &= \frac{I(\theta)}{p(y_{1:T}\mid\theta)} \\
+    &= \int g(\theta,x_{0:T})\,\frac{p(x_{0:T},y_{1:T}\mid\theta)}{p(y_{1:T}\mid\theta)}\,\mathrm{d}x_{0:T} \\
+    &= \int g(\theta,x_{0:T})\,p(x_{0:T}\mid y_{1:T},\theta)\,\mathrm{d}x_{0:T},
+\end{align*}
+where the second equality inserts~\eqref{eq:extended_target_conditional}, the third is the definition~\eqref{eq:pmmh_trajectory_inner} of $I(\theta)$, the fourth is step (c) of that proof, and the last is Bayes' theorem. Hence, if $(U,B)\sim\bar{\pi}(u,b\mid\theta)$, the selected trajectory $X_{0:T}^{(B)}$ is distributed according to the smoothing distribution. Our strategy is therefore to show that, if its reference trajectory is distributed according to the smoothing distribution, the conditional particle filter produces a pair $(U,B)\sim\bar{\pi}(u,b\mid\theta)$, and that its returned trajectory is the selected trajectory $X_{0:T}^{(B)}$ of this pair. The next lemma is the main tool. It shows that under $\bar{\pi}$, the particles and ancestor indices that do not belong to the selected trajectory are distributed as the free particles of the conditional particle filter. To state it, we regroup the variables of $(u,b)$. The \emph{lineage} of $b$ consists of the indices $b_{0:T}$ of the selected trajectory at all time steps, defined by
+\begin{equation}
+    b_T = b, \qquad b_{t-1} = a_{t-1}^{(b_t)}, \quad t=T,\ldots,1,
+\end{equation}
+so that $b_0 = b_1$, since $a_0^{(i)} = i$. By~\eqref{eq:sisr_trajectory}, the selected trajectory is $x_{0:T}^{(b)} = (x_0^{(b_0)},x_1^{(b_1)},\ldots,x_T^{(b_T)})$. Let $u^{-b}$ denote the remaining variables of $u$, that is, the particles $x_t^{(i)}$ with $i\ne b_t$ for $t=0,\ldots,T$, and the ancestor indices $a_{t-1}^{(i)}$ with $i\neq b_t$ for $t=2,\ldots,T$. The ancestor indices $a_{t-1}^{(b_t)} = b_{t-1}$ of the lineage are determined by $b_{1:T}$. Thus, $(u,b)$ and $(b_{1:T},x_{0:T}^{(b)},u^{-b})$ are two groupings of the same variables.
+
+\begin{lemma}
+    \label{lem:extended_target_factorization}
+    With multinomial resampling, for all $u$ and $b$,
+    \begin{equation}
+        \psi(u\mid\theta)\,\hat{Z}(\theta,u)\,\tilde{w}_T^{(b)}(\theta,u) = \frac{1}{N^T}\,p\left(x_{0:T}^{(b)},y_{1:T}\mid\theta\right)\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{(b)},\theta\right),
+        \label{eq:extended_target_factorization}
+    \end{equation}
+    where
+    \begin{align}
+        \psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{(b)},\theta\right) &= \prod_{i\neq b_0}\chi(x_0^{(i)}\mid\theta)\prod_{i\neq b_1}p(x_1^{(i)}\mid x_0^{(i)},\theta) \\
+        &\qquad\times\prod_{t=2}^{T}\prod_{i\neq b_t}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right).
+        \label{eq:cpf_density}
+    \end{align}
+    Moreover, $\psi^{-b}$ is a probability density in $u^{-b}$, namely the density of the free particles and ancestor indices generated by Algorithm~\ref{alg:conditional_particle_filter} when the reference trajectory $x_{0:T}^{(b)}$ is placed on the indices $b_{0:T}$ instead of on the index $1$.
+\end{lemma}
+\begin{proof}
+    In~\eqref{eq:pf_auxiliary_density}, separate the factors that belong to the lineage, that is, the factors with $i=b_t$, from the rest. For $t=1$, the ancestor of $x_1^{(b_1)}$ is $x_0^{(b_1)} = x_0^{(b_0)}$, and for $t\ge2$, the ancestor index of $x_t^{(b_t)}$ is $b_{t-1}$, so
+    \begin{align}
+        \psi(u\mid\theta) &= \chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right) \\
+        &\qquad\times\prod_{t=1}^{T-1}\tilde{w}_{t}^{(b_{t})}\cdot\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{(b)},\theta\right).
+    \end{align}
+    The second product consists of the multinomial probabilities $\tilde{w}_{t-1}^{(a_{t-1}^{(b_t)})} = \tilde{w}_{t-1}^{(b_{t-1})}$ of the lineage for $t=2,\ldots,T$. Together with the selection probability $\tilde{w}_T^{(b)} = \tilde{w}_T^{(b_T)}$, it contains exactly one normalized weight of the lineage at every time step $t=1,\ldots,T$. With the bootstrap filter, $\alpha_t^{(i)} = f(y_t\mid x_t^{(i)},\theta)$, and as in~\eqref{eq:pf_weight_identity}, every normalized weight cancels the corresponding factor of $\hat{Z}(\theta,u)$,
+    \begin{equation}
+        \hat{Z}(\theta,u)\prod_{t=1}^{T}\tilde{w}_t^{(b_t)} = \prod_{t=1}^{T}\left(\frac{1}{N}\sum_{k=1}^{N}\alpha_t^{(k)}\right)\frac{\alpha_t^{(b_t)}}{\sum_{k=1}^{N}\alpha_t^{(k)}} = \frac{1}{N^T}\prod_{t=1}^{T}f\left(y_t\mid x_t^{(b_t)},\theta\right).
+    \end{equation}
+    Multiplying the two expressions, the factors that belong to the lineage combine into $\chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta)\,f(y_t\mid x_t^{(b_t)},\theta)$, which is the joint density $p(x_{0:T}^{(b)},y_{1:T}\mid\theta)$ by Proposition~\ref{prop:joint_density}. This proves~\eqref{eq:extended_target_factorization}.
+
+    For the second claim, read~\eqref{eq:cpf_density} forwards in time. The free initial particles are i.i.d.\ draws from $\chi$. At $t=1$, every free particle is propagated from the particle with the same index. At every $t\ge2$, every free particle draws its ancestor index independently from the normalized weights $\tilde{w}_{t-1}^{(1:N)}$, which depend only on the particles at time $t-1$, including the reference particle, and is then propagated from its ancestor. This is exactly how Algorithm~\ref{alg:conditional_particle_filter} generates the free particles. Integrating~\eqref{eq:cpf_density} over the free particles at time $T$, then over the free ancestor indices at time $T$, then over the free particles at time $T-1$, and so on, every factor integrates or sums to one, so $\psi^{-b}$ is a probability density.
+\end{proof}
+
+Dividing~\eqref{eq:extended_target_factorization} by $p(y_{1:T}\mid\theta)$ gives
+\begin{equation}
+    \bar{\pi}(u,b\mid\theta) = \frac{1}{N^T}\cdot p\left(x_{0:T}^{(b)}\mid y_{1:T},\theta\right)\cdot\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{(b)},\theta\right).
+    \label{eq:extended_target_decomposition}
+\end{equation}
+In the coordinates $(b_{1:T},x_{0:T}^{(b)},u^{-b})$, the extended target is thus the product of three densities: the lineage $b_{1:T}$ is uniformly distributed on $\{1,\ldots,N\}^T$, the selected trajectory is distributed according to the smoothing distribution, independently of the lineage, and the remaining variables are distributed as the free particles of a conditional particle filter with this reference trajectory. In particular, this gives Theorem~\ref{thm:pmmh_joint} again for a fixed $\theta$.
+
+\begin{theorem}
+    \label{thm:cpf_invariance}
+    Let $\theta$ be fixed and $N\ge1$. If the reference trajectory is distributed according to the smoothing distribution, $X^*_{0:T}\sim p(x_{0:T}\mid y_{1:T},\theta)$, then so is the trajectory returned by Algorithm~\ref{alg:conditional_particle_filter}. In other words, the transition density of the conditional particle filter leaves $p(x_{0:T}\mid y_{1:T},\theta)$ invariant.
+\end{theorem}
+\begin{proof}
+    \emph{Random reference indices.} Consider first a variant of Algorithm~\ref{alg:conditional_particle_filter} in which the reference trajectory is placed on random indices: draw $b_{1:T}$ uniformly from $\{1,\ldots,N\}^T$, independently of $X^*_{0:T}$, set $b_0 = b_1$, place $x_t^*$ on the index $b_t$ and set $A_{t-1}^{(b_t)} = b_{t-1}$, and generate the free particles and ancestor indices as in Lemma~\ref{lem:extended_target_factorization}. The joint density of $(b_{1:T},X^*_{0:T},U^{-b})$ is then the product of $N^{-T}$, the smoothing density and $\psi^{-b}$, which is~\eqref{eq:extended_target_decomposition}. Hence, the complete run $U$ together with $b=b_T$ is distributed according to $\bar{\pi}(u,b\mid\theta)$. Summing over $b$ and using $\sum_{b=1}^{N}\tilde{w}_T^{(b)} = 1$, the run alone has the density
+    \begin{equation}
+        \bar{\pi}(u\mid\theta) = \frac{\psi(u\mid\theta)\,\hat{Z}(\theta,u)}{p(y_{1:T}\mid\theta)}.
+    \end{equation}
+    The algorithm then draws a new index $B$ with $P(B=b\mid U) = \tilde{w}_T^{(b)}(\theta,U)$, so $(U,B)$ is again distributed according to $\bar{\pi}(u,b\mid\theta)$. By~\eqref{eq:extended_target_decomposition}, applied to the lineage of $B$, the returned trajectory $X_{0:T}^{(B)}$ is distributed according to the smoothing distribution.
+
+    \emph{Fixed reference index.} It remains to show that placing the reference on the index $1$, as in Algorithm~\ref{alg:conditional_particle_filter}, does not change the distribution of the returned trajectory. For every $t$, let $\sigma_t$ be the permutation of $\{1,\ldots,N\}$ that swaps $1$ and $b_t$, and relabel the particle $X_t^{(i)}$ as $X_t^{(\sigma_t(i))}$ and its ancestor index $A_{t-1}^{(i)}$ as $\sigma_{t-1}(A_{t-1}^{(i)})$. After relabelling, the reference occupies the index $1$ at every time step. The free initial particles are still i.i.d.\ draws from $\chi$, and since the normalized weights are relabelled together with the particles, the relabelled free ancestor indices are still independent draws from the relabelled weights. The relabelled run is therefore distributed exactly as a run of Algorithm~\ref{alg:conditional_particle_filter}. Relabelling changes neither the set of trajectories nor their final weights, only their indices, so the distribution of the returned trajectory is the same in both cases.
+\end{proof}
+
+For $N=1$, the conditional particle filter simply returns the reference trajectory, so the trajectory can change only for $N\ge2$.
+
+The proof uses multinomial resampling in two places: the factor $\tilde{w}_{t-1}^{(b_{t-1})}$ for the ancestor index of the lineage in~\eqref{eq:extended_target_factorization}, and the fact that the free ancestor indices do not depend on the position of the reference. Schemes with dependent ancestor indices, such as systematic resampling, require the free indices to be drawn from their conditional distribution given the ancestor index of the reference, so it is not valid to resample all $N$ indices in the ordinary way and then overwrite the reference's index. Conditional versions of the residual and systematic schemes exist, but are more involved \cite{chopin2015particle}.
+
+\subsection{Particle Gibbs sampler}
+\label{sec:pg_sampler}
+The particle Gibbs sampler alternates between the conditional particle filter, with the current trajectory as the reference, and an update of the parameters given the new trajectory. The procedure is given in Algorithm~\ref{alg:particle_gibbs}. The parameter update in line~\ref{line:pg_parameter_update} is either an exact draw from $p(\theta\mid x_{0:T},y_{1:T})$, or, more generally, a draw $\theta_m\sim K_{x_{0:T}}(\cdot\mid\theta_{m-1})$ from any transition density $K_{x_{0:T}}$ that leaves $p(\theta\mid x_{0:T},y_{1:T})$ invariant for every $x_{0:T}$. For the MSSV model, this update is described in Section~\ref{sec:mssv_conditionals}.
+
+\begin{algorithm}
+\caption{Particle Gibbs}
+\label{alg:particle_gibbs}
+\begin{algorithmic}[1]
+    \REQUIRE Observations $y_{1:T}$, number of particles $N$, prior density $p(\theta)$, parameter update $K_{x_{0:T}}$, number of iterations $M$, initial state $\theta_0$ with $p(\theta_0)>0$.
+    \STATE Run Algorithm~\ref{alg:bootstrap_particle_filter} at $\theta_0$, draw $B$ with $P(B=b) = \tilde{w}_T^{(b)}$ and set $X_{0:T}[0] = X_{0:T}^{(B)}$.
+    \FOR{$m=1,\ldots,M$}
+        \STATE Run Algorithm~\ref{alg:conditional_particle_filter} at $\theta_{m-1}$ with reference trajectory $X_{0:T}[m-1]$, and let $X_{0:T}[m]$ be the returned trajectory.
+        \STATE Update the parameters: sample $\theta_m \sim K_{X_{0:T}[m]}(\cdot\mid\theta_{m-1})$. \label{line:pg_parameter_update}
+    \ENDFOR
+    \RETURN Samples $(\theta_m,X_{0:T}[m])$, $m=1,\ldots,M$.
+\end{algorithmic}
+\end{algorithm}
+
+The initial trajectory is selected from an ordinary run of the bootstrap filter, since no reference trajectory is available yet. This trajectory is not an exact draw from the smoothing distribution, but, like the initial state of any MCMC chain, it only affects the burn-in. Note also that, in contrast to PMMH, the marginal likelihood estimate plays no role in PG.
+
+\begin{theorem}
+    \label{thm:pg_invariance}
+    Let $K_{x_{0:T}}$ leave $p(\theta\mid x_{0:T},y_{1:T})$ invariant for every $x_{0:T}$. Then, for every number of particles $N\ge1$, the joint posterior $p(\theta,x_{0:T}\mid y_{1:T})$ is an invariant density of the chain $(\theta_m,X_{0:T}[m])_{m\ge0}$ generated by Algorithm~\ref{alg:particle_gibbs}.
+\end{theorem}
+\begin{proof}
+    One iteration of Algorithm~\ref{alg:particle_gibbs} is the composition of two transitions. The first one updates the trajectory by the conditional particle filter and keeps $\theta$ unchanged. By Theorem~\ref{thm:cpf_invariance}, its transition density leaves $p(x_{0:T}\mid y_{1:T},\theta)$ invariant for every $\theta$, so by Proposition~\ref{prop:gibbs_invariance}, with $\xi = x_{0:T}$ and $\zeta = \theta$, it leaves the joint posterior invariant. The second one updates $\theta$ by $K_{x_{0:T}}$ and keeps the trajectory unchanged. By assumption and Proposition~\ref{prop:gibbs_invariance}, now with $\xi = \theta$ and $\zeta = x_{0:T}$, it also leaves the joint posterior invariant. By the second part of Proposition~\ref{prop:gibbs_invariance}, so does their composition.
+\end{proof}
+
+Theorem~\ref{thm:pg_invariance} is the PG counterpart of Theorems~\ref{thm:pmmh_exact} and~\ref{thm:pmmh_joint}: if $(\theta_{m-1},X_{0:T}[m-1])$ is distributed according to the joint posterior, then so is $(\theta_m,X_{0:T}[m])$, for every finite $N$. In fact, PMMH and PG are two different MCMC algorithms with the same extended target. Andrieu et al.\ \cite{andrieu2010particle} show that PG with exact parameter draws is a Gibbs sampler on the extended space of $(\theta,u,b)$ with target $\bar{\pi}(\theta,u,b)$ from~\eqref{eq:extended_target_index}, and that, under weak conditions, the chain is irreducible and aperiodic, so that Theorem~\ref{thm:ergodic_theorem} applies \cite[Theorem~5]{andrieu2010particle}. We do not repeat this argument here. The samples are then used in the same way as in~\eqref{eq:pmmh_state_estimator}.
+
+As for PMMH, the number of particles does not affect the invariant distribution, only the efficiency of the chain, but its role is different. PG never uses the marginal likelihood estimate, so the variance of $\log\hat{p}^{\mathrm{PF}}(y_{1:T}\mid\theta)$, which governs PMMH, is irrelevant. What matters instead is how much the conditional particle filter changes the reference trajectory. Because of path degeneracy (Section~\ref{sec:particle_filter}), the trajectories of the conditional particle filter coalesce when traced backwards in time, and since the reference trajectory is never pruned, they frequently coalesce into it. The returned trajectory then coincides with the reference for all early time steps, and only its last part is renewed. The early states are therefore updated rarely, and the chain mixes slowly in these states. To keep the probability of updating the early states bounded away from zero, $N$ typically has to grow with $T$ \cite{lindsten2014ancestor}. A popular remedy is \emph{ancestor sampling} \cite{lindsten2014ancestor}, in which the ancestor index of the reference particle is not fixed, but drawn at every time step with probabilities proportional to $\tilde{w}_{t-1}^{(i)}\,p(x_t^*\mid X_{t-1}^{(i)},\theta)$. The reference trajectory is thus cut into pieces that are attached to other particles, which considerably reduces the dependence on the reference. Ancestor sampling is not used in this thesis.
+
+Compared to PMMH, PG has two advantages. It does not require a random walk proposal for the parameters, whose covariance has to be tuned and whose efficiency deteriorates with the dimension of $\theta$, which is $K^2+2$ for the MSSV model. Instead, most parameters are drawn directly from their exact conditional distributions. Moreover, with an appropriate $N$, the conditional particle filter changes most of the trajectory at every iteration, whereas in PMMH, the trajectory changes only when a proposal is accepted. The main drawback of PG is the dependence between the two blocks. Given a whole trajectory of length $T$, many parameters are determined very precisely. For example, we will see in Section~\ref{sec:mssv_conditionals} that the conditional distribution of $\eta^2$ is an inverse gamma distribution with shape parameter larger than $(T+1)/2$, and therefore with coefficient of variation below $\sqrt{2/(T-3)}$, which is approximately $3\%$ for $T=2000$. In a single iteration, $\eta^2$ can thus change only by a few percent, regardless of how wide its marginal posterior is, and the chain needs many iterations to traverse the posterior. PMMH does not suffer from this problem, since it updates $\theta$ with the latent states integrated out.
+
+\subsection{Parameter updates for the MSSV model}
+\label{sec:mssv_conditionals}
+Given a trajectory $x_{0:T} = (h_{0:T},s_{0:T})$, the observations drop out of $p(\theta\mid x_{0:T},y_{1:T})$, since the observation density does not depend on $\theta$. We write the priors of Section~\ref{sec:priors} as
+\begin{gather}
+    \mu_1\sim\mathcal{N}(a_0,v_\mu), \qquad \Delta_k\sim\mathcal{TN}_{(0,\infty)}(0,v_\Delta), \qquad \tfrac{\phi+1}{2}\sim\mathcal{B}(a_\phi,b_\phi), \\
+    \eta^2\sim\mathcal{IG}(a_\eta,b_\eta), \qquad P_{i,:}\sim\mathcal{D}(\alpha_{i,1},\ldots,\alpha_{i,K}),
+\end{gather}
+with $v_\mu = v_\Delta = 5^2$, $a_\phi=6$, $b_\phi=2$, $a_\eta=2.001$ and $b_\eta=0.1$. The parameters are updated in the order $P$, $\eta^2$, $\mu_1$, $\Delta_2,\ldots,\Delta_K$, $\phi$, each conditioned on the most recent values of the others. By Proposition~\ref{prop:gibbs_invariance}, this sweep leaves $p(\theta\mid x_{0:T},y_{1:T})$ invariant. The derivations are given in Appendix~\ref{app:mssv_conditionals}.
+
+The conditional distributions depend on the trajectory through the transition counts and the residuals of the log volatility,
+\begin{gather}
+    n_{ij} = \sum_{t=1}^{T}\mathbf{1}\{s_{t-1}=i,\ s_t=j\}, \\
+    r_0 = h_0-\mu_{s_0}, \qquad r_t = h_t-\mu_{s_t}-\phi\left(h_{t-1}-\mu_{s_t}\right), \quad t=1,\ldots,T, \\
+    Q = (1-\phi^2)\,r_0^2+\sum_{t=1}^{T}r_t^2.
+    \label{eq:mssv_sum_of_squares}
+\end{gather}
+The transition matrix and the variance have relatively simple conjugate updates,
+\begin{align}
+    P_{i,:}\mid\cdot &\sim \mathcal{D}\left(\alpha_{i,1}+n_{i1},\ldots,\alpha_{i,K}+n_{iK}\right), \qquad i=1,\ldots,K, \\
+    \eta^2\mid\cdot &\sim \mathcal{IG}\left(a_\eta+\frac{T+1}{2},\ b_\eta+\frac{Q}{2}\right).
+\end{align}
+For the regime means, we have a bit more complex updates. Let $\vartheta_k$ denote one of $\mu_1, \Delta_2, \ldots, \Delta_K$, where $\vartheta_1 = \mu_1$ and $\vartheta_k = \Delta_k$ for $k=2,\ldots,K$, with prior means $a_{\mu_1} = a_0$, $a_{\Delta_k} = 0$ and prior variances $v_{\mu_1} = v_\mu$, $v_{\Delta_k} = v_\Delta$. Since $\mu_1$ shifts all regime means and $\Delta_k$ only the means of the regimes $k,\ldots,K$, the residuals that contain $\vartheta_k$ are those with $t\in\mathcal{T}_k$ (and $r_0$ if $\iota_k=1$), where
+\begin{equation}
+    \mathcal{T}_k = \{t\in\{1,\ldots,T\}:\ s_t\ge k\}, \qquad \iota_k = \mathbf{1}\{s_0\ge k\}.
+\end{equation}
+Let additionally denote the partial residuals
+\begin{align}
+    z_t &= h_t-\phi h_{t-1}-(1-\phi)\left(\mu_{s_t}-\vartheta_k\right), \qquad t\in\mathcal{T}_k, \\
+    w_0 &= h_0-\left(\mu_{s_0}-\vartheta_k\right),
+\end{align}
+which do not depend on $\vartheta_k$, since $\mu_s - \mu_1 = \sum_{j=2}^{s}\Delta_j$ and $\mu_s-\Delta_k = \mu_1 + \sum_{j=2,j\ne k}^{s}\Delta_j$ for $s\ge k$. Then
+\begin{equation}
+    \mu_1\mid\cdot \;\sim\; \mathcal{N}\left(m_{\mu_1},V_{\mu_1}\right), \qquad \Delta_k\mid\cdot \;\sim\; \mathcal{TN}_{(0,\infty)}\left(m_{\Delta_k},V_{\Delta_k}\right),
+\end{equation}
+where
+\begin{align}
+    V_{\vartheta_k} &= \left(\frac{1}{v_{\vartheta_k}}+\frac{1-\phi^2}{\eta^2}\iota_k+\frac{(1-\phi)^2}{\eta^2}\,|\mathcal{T}_k|\right)^{-1}, \\
+    m_{\vartheta_k} &= V_{\vartheta_k}\left(\frac{a_{\vartheta_k}}{v_{\vartheta_k}}+\frac{1-\phi^2}{\eta^2}\,w_0\iota_k+\frac{1-\phi}{\eta^2}\sum_{t\in\mathcal{T}_k}z_t\right).
+\end{align}
+The truncation preserves the ordering $\mu_1<\cdots<\mu_K$ of Assumption~\ref{ass:mssv}.
+
+Only the persistence parameter does not have a nice conjugate update. Let $d_t = h_t-\mu_{s_t}$ and $e_t = h_{t-1}-\mu_{s_t}$, and let $A = \sum_{t=1}^{T}e_t^2-d_0^2$ and $B = \sum_{t=1}^{T}d_te_t$. For $A>0$,
+\begin{gather}
+    p(\phi\mid\cdot\,) \propto \mathcal{N}\left(\phi;\,\frac{B}{A},\,\frac{\eta^2}{A}\right)\mathbf{1}\{|\phi|<1\}\,g(\phi), \\
+    g(\phi) = (1+\phi)^{a_\phi-\frac{1}{2}}(1-\phi)^{b_\phi-\frac{1}{2}}.
+\end{gather}
+Since this is not a standard distribution, $\phi$ is updated by one or more Metropolis-within-Gibbs steps with the independent proposal and acceptance probability
+\begin{equation}
+    \phi'\sim\mathcal{TN}_{(-1,1)}\left(\frac{B}{A},\frac{\eta^2}{A}\right), \qquad \alpha(\phi,\phi') = \min\left\{1,\,\frac{g(\phi')}{g(\phi)}\right\}.
+\end{equation}
+
+All updates depend on the trajectory only through a few sums over the time steps, so one sweep takes $O(KT+K^2)$ time.
+
+\subsection{Time and space complexity}
+\label{sec:pg_complexity}
+Each iteration of Algorithm~\ref{alg:particle_gibbs} consists of a run of the conditional particle filter, the selection and tracing back of one trajectory, and the parameter update. The conditional particle filter takes $O(NT)$ time, exactly as the bootstrap filter, since the reference particle only replaces one of the $N$ propagated particles and conditional multinomial resampling takes $O(N)$ operations per time step, like ordinary multinomial resampling. Selecting the index $B$ takes $O(N)$ time and tracing back the trajectory $O(T)$. The parameter update takes $O(KT+K^2)$ time (Section~\ref{sec:mssv_conditionals}), plus a constant for every repetition of the Metropolis-Hastings step for $\phi$. Since $K$ is much smaller than $N$, the filter dominates, and the time complexity of PG with $M$ iterations is
+\begin{equation}
+    O(MNT),
+\end{equation}
+the same as for PMMH. As discussed in Section~\ref{sec:pg_sampler}, however, $N$ typically has to grow with $T$ for the conditional particle filter to update the early states, so the cost per iteration again grows faster than linearly in $T$. As in PMMH, the iterations are inherently sequential.
+
+The memory is again dominated by two parts. In every iteration, the conditional particle filter must store the particles and ancestor indices of all $T$ time steps in order to trace back the selected trajectory, which takes $O(NT)$ memory. In contrast to PMMH, this memory is needed even if only the parameters are of interest, since the parameter update and the next run of the conditional particle filter both require a complete trajectory. The output of the chain takes $O(MT)$ memory if the trajectories are stored, and the total space complexity is therefore
+\begin{equation}
+    O(NT + MT).
+\end{equation}
+If only the parameters are stored, the memory reduces to $O(NT+M)$.
 
 \section{SMC$^2$}

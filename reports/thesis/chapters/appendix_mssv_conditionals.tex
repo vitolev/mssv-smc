@@ -1,0 +1,186 @@
+\chapter{Conditional distributions of the MSSV parameters}
+\chaptermark{MSSV conditional distributions}
+\label{app:mssv_conditionals}
+
+This appendix derives the conditional distributions of the MSSV parameters stated in Section~\ref{sec:mssv_conditionals}, which are used in the parameter update of particle Gibbs (Algorithm~\ref{alg:particle_gibbs}).
+
+\section{Notation}
+\label{app:notation}
+Let $x_{0:T} = (h_{0:T},s_{0:T})$ be a fixed trajectory. For a parameter $\vartheta$ (one of $P$, $\eta^2$, $\mu_1$, $\Delta_k$, $\phi$) we write
+\begin{equation}
+    p(\vartheta\mid\cdot\,) = p\left(\vartheta\mid\text{all other parameters},\,x_{0:T},\,y_{1:T}\right),
+\end{equation}
+and $\propto$ means proportionality as a function of $\vartheta$. Since the observation density $f(y_t\mid h_t)$ does not depend on $\theta$, Bayes' theorem gives
+\begin{align}
+    p(\theta &\mid x_{0:T},y_{1:T}) \propto p(\theta)\,p(x_{0:T}\mid\theta) \nonumber \\
+    &= p(\theta)\,\underbrace{p(s_0)\prod_{t=1}^{T}p(s_t\mid s_{t-1},\theta)}_{\text{regimes}} \underbrace{p(h_0\mid s_0,\theta)\prod_{t=1}^{T}p(h_t\mid h_{t-1},s_t,\theta)}_{\text{log volatility}}.
+    \label{eq:app_posterior}
+\end{align}
+The priors are independent, so $p(\vartheta\mid\cdot\,)$ is the prior of $\vartheta$ times the factors of~\eqref{eq:app_posterior} that contain $\vartheta$. The priors of Section~\ref{sec:priors} are
+\begin{align}
+    \mu_1 &\sim \mathcal{N}(a_0,v_\mu), & \Delta_k &\sim \mathcal{TN}_{(0,\infty)}(0,v_\Delta), \quad k=2,\ldots,K, \\
+    \eta^2 &\sim \mathcal{IG}(a_\eta,b_\eta), & \tfrac{\phi+1}{2} &\sim \mathcal{B}(a_\phi,b_\phi), \\
+    P_{i,:} &\sim \mathcal{D}(\alpha_{i,1},\ldots,\alpha_{i,K}), & & \quad i=1,\ldots,K,
+\end{align}
+and the regime means are
+\begin{equation}
+    \mu_k = \mu_1+\sum_{j=2}^{k}\Delta_j, \qquad k=1,\ldots,K.
+    \label{eq:app_regime_means}
+\end{equation}
+
+\section{Transition matrix}
+\label{app:conditional_P}
+
+The Dirichlet density of row $i$ is
+\begin{equation}
+    p(P_{i,:}) = \frac{\Gamma\left(\sum_{j=1}^{K}\alpha_{i,j}\right)}{\prod_{j=1}^{K}\Gamma(\alpha_{i,j})}\prod_{j=1}^{K}p_{ij}^{\alpha_{i,j}-1} \propto \prod_{j=1}^{K}p_{ij}^{\alpha_{i,j}-1},
+\end{equation}
+on the probability simplex $\{p_{i1},\ldots,p_{iK}\ge0,\ \sum_jp_{ij}=1\}$. Since the rows are independent, the prior of the entire transition matrix $P$ is
+\begin{equation}
+    p(P) \propto \prod_{i=1}^{K} \prod_{j=1}^{K}p_{ij}^{\alpha_{i,j}-1}.
+\end{equation}
+Only the regime factors of~\eqref{eq:app_posterior} contain $P$. We have $p(s_0) = 1/K$ and $p(s_t\mid s_{t-1},P) = p_{s_{t-1}s_t}$, so every transition from regime $i$ to regime $j$ contributes one factor $p_{ij}$. With the transition counts
+\begin{equation}
+    n_{ij} = \sum_{t=1}^{T}\mathbf{1}\{s_{t-1}=i,\ s_t=j\},
+\end{equation}
+the posterior distribution is then
+\begin{align}
+    p(P \mid \cdot \,) &\propto p(P)\, p(s_0) \prod_{t=1}^{T} p(s_t \mid s_{t-1}, P) \\
+    &= \prod_{i=1}^{K}\prod_{j=1}^{K}p_{ij}^{\alpha_{i,j}-1}\cdot\frac{1}{K}\prod_{i=1}^{K}\prod_{j=1}^{K}p_{ij}^{n_{ij}} \propto \prod_{i=1}^{K}\left(\prod_{j=1}^{K}p_{ij}^{\alpha_{i,j}+n_{ij}-1}\right).
+\end{align}
+The posterior factorizes over the rows, so the rows remain independent, and the factor of row $i$ (the inner product over $j$) has the same structure as the Dirichlet density, hence
+\begin{equation}
+    P_{i,:}\mid\cdot \;\sim\; \mathcal{D}\left(\alpha_{i,1}+n_{i1},\ \ldots,\ \alpha_{i,K}+n_{iK}\right), \qquad i=1,\ldots,K.
+\end{equation}
+In words, the ``prior counts'' $\alpha_{i,j}$ are increased by the observed number of transitions $n_{ij}$, and the posterior does not depend on any other parameters in $\theta$.
+
+\section{Variance of the log volatility}
+\label{app:conditional_eta}
+
+The prior of $\eta^2$ is an inverse gamma with shape $a_\eta$ and scale $b_\eta$. Its density is
+\begin{equation}
+    p(\eta^2) = \frac{b_\eta^{a_\eta}}{\Gamma(a_\eta)}\,(\eta^2)^{-a_\eta-1}\exp\left(-\frac{b_\eta}{\eta^2}\right) \propto (\eta^2)^{-a_\eta-1}\exp\left(-\frac{b_\eta}{\eta^2}\right), \qquad \eta^2>0.
+\end{equation}
+
+The parameter $\eta^2$ enters the likelihood only through the log-volatility factors. By Definition~\ref{def:mssv},
+\begin{equation}
+    h_0\mid s_0 \sim \mathcal{N}\left(\mu_{s_0},\frac{\eta^2}{1-\phi^2}\right), \qquad h_t\mid h_{t-1},s_t \sim \mathcal{N}\left(\mu_{s_t}+\phi\left(h_{t-1}-\mu_{s_t}\right),\eta^2\right).
+\end{equation}
+With the residuals
+\begin{equation}
+    r_0 = h_0-\mu_{s_0}, \qquad r_t = h_t-\mu_{s_t}-\phi\left(h_{t-1}-\mu_{s_t}\right), \quad t=1,\ldots,T,
+    \label{eq:app_residuals}
+\end{equation}
+the likelihood factor is the product of the $T+1$ normal densities
+\begin{align}
+    p(&h_0 \mid s_0,\theta)\prod_{t=1}^{T}p(h_t\mid h_{t-1},s_t,\theta) \\
+    &= \frac{(1-\phi^2)^{1/2}}{(2\pi\eta^2)^{1/2}}\exp\left(-\frac{(1-\phi^2)\,r_0^2}{2\eta^2}\right) \prod_{t=1}^{T}\frac{1}{(2\pi\eta^2)^{1/2}}\exp\left(-\frac{r_t^2}{2\eta^2}\right) \\
+    &\propto(2\pi\eta^2)^{-\frac{T+1}{2}}\exp\left(-\frac{Q}{2\eta^2}\right),
+    \label{eq:app_volatility_density}
+\end{align}
+where $Q = (1-\phi^2)\,r_0^2+\sum_{t=1}^{T}r_t^2$.
+Since $Q$ does not depend on $\eta^2$, the posterior is then
+\begin{align}
+    p(\eta^2\mid\cdot\,) &\propto (\eta^2)^{-a_\eta-1}\exp\left(-\frac{b_\eta}{\eta^2}\right)\cdot(\eta^2)^{-\frac{T+1}{2}}\exp\left(-\frac{Q}{2\eta^2}\right) \\
+    &= (\eta^2)^{-\left(a_\eta+\frac{T+1}{2}\right)-1}\exp\left(-\frac{1}{\eta^2}\left(b_\eta+\frac{Q}{2}\right)\right),
+\end{align}
+which has the same structure as the inverse gamma density, hence
+\begin{equation}
+    \eta^2\mid\cdot \;\sim\; \mathcal{IG}\left(a_\eta+\frac{T+1}{2},\ b_\eta+\frac{Q}{2}\right).
+\end{equation}
+Each of the $T+1$ residuals increases the shape by one half, and the scale increases by half of their weighted sum of squares $Q$.
+
+\section{Regime means}
+\label{app:conditional_mu}
+The values $\mu_1, \Delta_2, \ldots, \Delta_K$ have similar conditional distributions, so we derive them together. Let $\vartheta_k$ denote one of them, where $\vartheta_1 = \mu_1$ and $\vartheta_k = \Delta_k$ for $k=2,\ldots,K$. We can write the prior as
+\begin{equation}
+    p(\vartheta_k) \propto \exp\left(-\frac{(\vartheta_k-a_{\vartheta_k})^2}{2v_{\vartheta_k}}\right) g(\vartheta_k),
+\end{equation}
+with prior means $a_{\mu_1} = a_0$, $a_{\Delta_k} = 0$ and prior variances $v_{\mu_1} = v_\mu$, $v_{\Delta_k} = v_\Delta$, where $g(\mu_1) = 1$ and $g(\Delta_k) = \mathbf{1}\{\Delta_k>0\}$ is the truncation factor. The likelihood factors that might contain $\vartheta_k$ are initial and transition densities of the log volatility,
+\begin{equation}
+    p(h_0\mid s_0,\theta) \propto \exp\left(-\frac{(h_0-\mu_{s_0})^2}{2\eta^2/(1-\phi^2)}\right),
+\end{equation}
+\begin{equation}
+    p(h_t\mid h_{t-1},s_t,\theta) \propto \exp\left(-\frac{(h_t-\mu_{s_t}-\phi(h_{t-1}-\mu_{s_t}))^2}{2\eta^2}\right).
+\end{equation}
+
+An important observation is that only factors where $s_t \geq k$ contain $\vartheta_k$, because by the parameterization~\eqref{eq:app_regime_means} the regime mean $\mu_s$ contains $\vartheta_k$ if and only if $s\ge k$.
+This motivates the definition of the set and the indicator
+\begin{equation}
+    \mathcal{T}_k = \{t\in\{1,\ldots,T\}:\ s_t\ge k\}, \qquad \iota_k = \mathbf{1}\{s_0\ge k\}.
+\end{equation}
+Naturally, every time step contains $\mu_1$, so $\mathcal{T}_1 = \{1,\ldots,T\}$ and $\iota_1 = 1$.
+
+For $s\ge k$, the regime mean gives us $\mu_s-\mu_1 = \sum_{j=2}^{s}\Delta_j$ and $\mu_s-\Delta_k = \mu_1+\sum_{j=2,\,j\ne k}^{s}\Delta_j$. We therefore define the partial residuals
+\begin{align}
+    z_t &= h_t-\phi h_{t-1}-(1-\phi)\left(\mu_{s_t}-\vartheta_k\right), \qquad t\in\mathcal{T}_k, \\
+    w_0 &= h_0-\left(\mu_{s_0}-\vartheta_k\right),
+\end{align}
+in which we showed that the difference $\mu_s - \vartheta_k$ is independent of $\vartheta_k$. Since $h_t-\mu_{s_t}-\phi(h_{t-1}-\mu_{s_t}) = z_t-(1-\phi)\vartheta_k$ for $t\in\mathcal{T}_k$ and $h_0-\mu_{s_0} = w_0-\vartheta_k$ if $\iota_k=1$, we can write the initial and transition densities as
+\begin{equation}
+    p(h_0\mid s_0,\theta) \propto \exp\left(-\frac{(w_0-\vartheta_k)^2}{2\eta^2/(1-\phi^2)}\right),
+\end{equation}
+\begin{equation}
+    p(h_t\mid h_{t-1},s_t,\theta) \propto \exp\left(-\frac{(z_t-(1-\phi)\vartheta_k)^2}{2\eta^2}\right).
+\end{equation}
+The posterior is then
+\begin{align}
+    p(\vartheta_k\mid\cdot\,) &\propto p(\vartheta_k)\,p(h_0\mid s_0,\theta)^{\iota_k} \prod_{t\in\mathcal{T}_k}p(h_t\mid h_{t-1},s_t,\theta) \\
+    &\propto \exp\left(-\frac{(\vartheta_k-a_{\vartheta_k})^2}{2v_{\vartheta_k}}\right) g(\vartheta_k)\,\exp\left(-\iota_k\frac{(w_0-\vartheta_k)^2}{2\eta^2/(1-\phi^2)}\right) \nonumber \\
+    &\quad \cdot \prod_{t\in\mathcal{T}_k}\exp\left(-\frac{(z_t-(1-\phi)\vartheta_k)^2}{2\eta^2}\right) \\
+    &= g(\vartheta_k)\exp\Bigg(-\frac{1}{2}\Bigg[\frac{(\vartheta_k-a_{\vartheta_k})^2}{v_{\vartheta_k}}+\iota_k\frac{(w_0-\vartheta_k)^2}{\eta^2/(1-\phi^2)} \nonumber \\
+    &\qquad +\sum_{t\in\mathcal{T}_k}\frac{(z_t-(1-\phi)\vartheta_k)^2}{\eta^2}\Bigg]\Bigg).
+\end{align}
+Each of the three terms in the exponent is quadratic in $\vartheta_k$, so we can expand them and collect the coefficients of $\vartheta_k^2$, $\vartheta_k$ and the constant term. The result is
+\begin{align}
+    p(\vartheta_k\mid\cdot\,) &\propto g(\vartheta_k)\exp\left(-\frac{1}{2}\left[\frac{1}{V_{\vartheta_k}} \vartheta_k^2 - \frac{2m_{\vartheta_k}}{V_{\vartheta_k}}\vartheta_k + \mathrm{const}\right]\right) \\
+    &\propto g(\vartheta_k)\exp\left(-\frac{(\vartheta_k-m_{\vartheta_k})^2}{2V_{\vartheta_k}}\right),
+\end{align}
+where
+\begin{align}
+    V_{\vartheta_k} &= \left(\frac{1}{v_{\vartheta_k}}+\frac{1-\phi^2}{\eta^2}\iota_k+\frac{(1-\phi)^2}{\eta^2}\,|\mathcal{T}_k|\right)^{-1}, \\
+    m_{\vartheta_k} &= V_{\vartheta_k}\left(\frac{a_{\vartheta_k}}{v_{\vartheta_k}}+\frac{1-\phi^2}{\eta^2}\,w_0\iota_k+\frac{1-\phi}{\eta^2}\sum_{t\in\mathcal{T}_k}z_t\right).
+\end{align}
+This is a normal distribution with mean $m_{\vartheta_k}$ and variance $V_{\vartheta_k}$, truncated according to $g(\vartheta_k)$, hence
+\begin{equation}
+    \mu_1\mid\cdot \;\sim\; \mathcal{N}\left(m_{\mu_1},V_{\mu_1}\right), \qquad \Delta_k\mid\cdot \;\sim\; \mathcal{TN}_{(0,\infty)}\left(m_{\Delta_k},V_{\Delta_k}\right).
+\end{equation}
+
+\section{Persistence}
+\label{app:conditional_phi}
+
+The prior is specified for $u = (\phi+1)/2\sim\mathcal{B}(a_\phi,b_\phi)$. By the change of variables $\phi = 2u-1$ with $\mathrm{d}u/\mathrm{d}\phi = 1/2$,
+\begin{align}
+    p(\phi) &= \frac{1}{2\,B(a_\phi,b_\phi)}\left(\frac{1+\phi}{2}\right)^{a_\phi-1}\left(\frac{1-\phi}{2}\right)^{b_\phi-1}\mathbf{1}\{|\phi|<1\} \\
+    &\propto (1+\phi)^{a_\phi-1}(1-\phi)^{b_\phi-1}\mathbf{1}\{|\phi|<1\},
+\end{align}
+where the indicator restricts $\phi$ to the stationary region.
+Similarly to the derivation for $\eta^2$, we arrive at
+\begin{equation}
+    p(h_0 \mid s_0,\theta)\prod_{t=1}^{T}p(h_t\mid h_{t-1},s_t,\theta) \propto (1-\phi^2)^{1/2} \exp\left(-\frac{Q}{2\eta^2}\right),
+\end{equation}
+where both $(1-\phi^2)^{1/2} = (1+\phi)^{1/2}(1-\phi)^{1/2}$ and $Q$ depend on $\phi$, as $Q = (1-\phi^2)\,r_0^2+\sum_{t=1}^{T}r_t^2$ with the residuals
+$r_0 = h_0-\mu_{s_0}$ and $r_t = h_t-\mu_{s_t}-\phi(h_{t-1}-\mu_{s_t})$ for $t=1,\ldots,T$. We can further define
+$d_t = h_t-\mu_{s_t}$ and $e_t = h_{t-1}-\mu_{s_t}$, which do not depend on $\phi$, so that $r_0 = d_0$ and $r_t = d_t-\phi e_t$. Then
+\begin{align}
+    Q &= (1-\phi^2)\,d_0^2+\sum_{t=1}^{T}\left(d_t-\phi e_t\right)^2 \\
+    &= \phi^2\underbrace{\left(\sum_{t=1}^{T}e_t^2-d_0^2\right)}_{A}-2\phi\underbrace{\sum_{t=1}^{T}d_te_t}_{B}+\mathrm{const}.
+\end{align}
+
+For $A>0$, we can complete the square and obtain the posterior
+\begin{align}
+    p(\phi\mid\cdot\,) &\propto (1+\phi)^{a_\phi-\frac{1}{2}}(1-\phi)^{b_\phi-\frac{1}{2}} \nonumber \\
+    &\quad\cdot\exp\left(-\frac{A}{2\eta^2}\left(\phi-\frac{B}{A}\right)^2\right)\mathbf{1}\{|\phi|<1\}.
+\end{align}
+The condition $A>0$ holds for realistic trajectories, since $A$ is a sum of $T$ squares minus a single square $d_0^2$. If $A\le0$, $\phi$ is left unchanged.
+
+This distribution is not standard, but it looks like a normal distribution with mean $B/A$ and variance $\eta^2/A$, truncated to $(-1,1)$ with an additional factor $g(\phi) = (1+\phi)^{a_\phi-1/2}(1-\phi)^{b_\phi-1/2}$.
+We can therefore use a Metropolis-Hastings step with the independent proposal $\phi'\sim\mathcal{TN}_{(-1,1)}(B/A,\eta^2/A)$, from which we can sample. The target is then $\pi(\phi)\propto q(\phi)\,g(\phi)$, where
+$q(\phi)$ is the density of the proposal. The acceptance probability is then
+\begin{align}
+    \alpha(\phi,\phi') &= \min\left\{1, \frac{\pi(\phi')q(\phi)}{\pi(\phi)q(\phi')}\right\} \\
+    &= \min\left\{1, \frac{q(\phi')g(\phi')q(\phi)}{q(\phi)g(\phi)q(\phi')}\right\} = \min\left\{1, \frac{g(\phi')}{g(\phi)}\right\} \\
+    &= \min\left\{1,\,\left(\frac{1+\phi'}{1+\phi}\right)^{a_\phi-\frac{1}{2}}\left(\frac{1-\phi'}{1-\phi}\right)^{b_\phi-\frac{1}{2}}\right\}.
+\end{align}
+
+The proposal is positive on $(-1,1)$, so by Theorem~\ref{thm:mh_detailed_balance} the step leaves $p(\phi\mid\cdot\,)$ invariant, and by Proposition~\ref{prop:gibbs_invariance} so does any number of repetitions.

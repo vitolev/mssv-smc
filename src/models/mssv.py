@@ -480,97 +480,102 @@ class MSSVProposal(StateSpaceModelProposal):
 
         return log_q_z - log_jacobian
        
-    def _sample_conditional(self, rng: np.random.Generator, p: MSSVParams, traj: List[MSSVState]) -> MSSVParams:
+    def _sample_conditional(self, rng: np.random.Generator, p: MSSVParams, traj: List[MSSVState], n_phi_steps: int = 10) -> MSSVParams:
+        """
+        One Gibbs sweep over the parameters given a trajectory x_{0:T} (thesis Section 3.9.4, Appendix A).
+
+        The parameters are updated in the order P, eta2, mu1, Delta_2..Delta_K, phi, and every update
+        conditions on the most recent values of all other parameters. All updates except phi are exact
+        draws from the conditional distributions; phi is updated by n_phi_steps Metropolis-Hastings steps
+        with a truncated normal independent proposal.
+        """
         cfg = self.params["conditional"]
         prior: MSSVPrior = cfg["prior"]  # Prior distribution for the parameters
 
-        T_plus_1 = len(traj)
         K = p.K
+        h = np.array([state.h_t[0] for state in traj], dtype=float)    # h_0, ..., h_T
+        s = np.array([state.s_t[0] for state in traj], dtype=int)      # s_0, ..., s_T (0-based regimes)
+        T = len(h) - 1
+        h_prev, h_curr = h[:-1], h[1:]     # h_{t-1}, h_t for t = 1..T
+        s0, s_curr = s[0], s[1:]            # s_0 and s_t for t = 1..T
 
-        counts = np.zeros((K, K))               # Count matrix for transitions between regimes
-        regime_sets = [[] for _ in range(K)]    # List of lists to store time indices for each regime
-        for t in range(1, T_plus_1):
-            s_prev = traj[t-1].s_t[0]
-            s_curr = traj[t].s_t[0]
+        def regime_means(mu1, diff):
+            return np.concatenate(([mu1], mu1 + np.cumsum(diff)))
 
-            counts[s_prev, s_curr] += 1
-            regime_sets[s_curr].append(t)
+        mu1 = float(p.mu1)
+        diff = np.exp(np.asarray(p.delta, dtype=float))     # Delta_2, ..., Delta_K
+        phi = float(p.phi)
 
         # -----------------------
-        # Conditional on P
+        # Transition matrix: P_i | x ~ Dirichlet(alpha_i + n_i)
         # -----------------------
-        P = []
+        counts = np.zeros((K, K))
+        np.add.at(counts, (s[:-1], s[1:]), 1)
+        P = np.empty((K, K))
         for i in range(K):
             alpha = prior.P_base * np.ones(K)
             alpha[i] += prior.P_diag
-            alpha += counts[i]
-            P.append(rng.dirichlet(alpha))
-        P = np.array(P)
+            P[i] = rng.dirichlet(alpha + counts[i])
 
         # -----------------------
-        # Conditional on eta2
+        # eta2 | mu, phi, x ~ IG(a + (T+1)/2, b + Q/2)
         # -----------------------
-        e_list = [traj[t].h_t[0] - p.mu[traj[t].s_t[0]] - p.phi * (traj[t-1].h_t[0] - p.mu[traj[t].s_t[0]]) for t in range(1, T_plus_1)]
-        e_list = np.array(e_list)
-        Q = np.sum(np.square(e_list)) + (traj[0].h_t[0] - p.mu[traj[0].s_t[0]])**2 * (1 - p.phi**2)
-        temp = rng.gamma(shape=prior.eta2_a + T_plus_1 / 2, scale=1.0 / (prior.eta2_b + Q / 2))
-        eta2 = 1.0 / temp
-
-        # -----------------------
-        # Conditional on mu1
-        # -----------------------
-        y_list = [traj[t].h_t[0] - p.phi * traj[t-1].h_t[0] for t in range(1, T_plus_1)]
-        y_list = np.array(y_list)
-        if traj[0].s_t[0] == 0:
-            # Initial state is in regime 0
-            V = 1 / (1 / prior.mu_sd**2 + (1 - p.phi)**2 * len(regime_sets[0]) / eta2 + (1-p.phi**2) / eta2)
-            m = V * (prior.mu_mean / prior.mu_sd**2 + (1 - p.phi) * np.sum([y_list[t-1] for t in regime_sets[0]]) / eta2 + (1 - p.phi**2) * traj[0].h_t[0] / eta2)
-        else:
-            V = 1 / (1 / prior.mu_sd**2 + (1 - p.phi)**2 * len(regime_sets[0]) / eta2)
-            m = V * (prior.mu_mean / prior.mu_sd**2 + (1 - p.phi) * np.sum([y_list[t-1] for t in regime_sets[0]]) / eta2)
-        mu1 = rng.normal(m, np.sqrt(V))
+        mu = regime_means(mu1, diff)
+        r0 = h[0] - mu[s0]
+        r = h_curr - mu[s_curr] - phi * (h_prev - mu[s_curr])
+        Q = (1 - phi**2) * r0**2 + np.sum(r**2)
+        eta2 = 1.0 / rng.gamma(shape=prior.eta2_a + (T + 1) / 2, scale=1.0 / (prior.eta2_b + Q / 2))
 
         # -----------------------
-        # Conditional on diff
-        # ----------------------
-        diff = []
-        for k in range(1, K):
-            # Sample from conditional posterior
-            if traj[0].s_t[0] == k:
-                V_k = 1 / (1 / prior.diff_sigma**2 + (1 - p.phi)**2 * len(regime_sets[k]) / eta2 + (1-p.phi**2) / eta2)
-                m_k = V_k * (prior.diff_mean / prior.diff_sigma**2 + (1 - p.phi) * np.sum([y_list[t-1] - (1-p.phi)*p.mu[k-1] for t in regime_sets[k]]) / eta2 + (1 - p.phi**2) * (traj[0].h_t[0] - p.mu[k-1]) / eta2)
-            else:
-                V_k = 1 / (1 / prior.diff_sigma**2 + (1 - p.phi)**2 * len(regime_sets[k]) / eta2)
-                m_k = V_k * (prior.diff_mean / prior.diff_sigma**2 + (1 - p.phi) * np.sum([y_list[t-1] - (1-p.phi)*p.mu[k-1] for t in regime_sets[k]]) / eta2)
-            lo = (0 - m_k) / np.sqrt(V_k)
-            hi = np.inf
-            diff_k = truncnorm.rvs(lo, hi, loc=m_k, scale=np.sqrt(V_k), random_state=rng)
-            diff.append(diff_k)
+        # mu1 | Delta, phi, eta2, x ~ N(m, V)
+        # mu1 shifts every regime mean, so all time steps contribute.
+        # -----------------------
+        c = np.concatenate(([0.0], np.cumsum(diff)))        # offsets c_s = mu_s - mu_1
+        z = h_curr - phi * h_prev - (1 - phi) * c[s_curr]
+        w0 = h[0] - c[s0]
+        prec = 1 / prior.mu_sd**2 + ((1 - phi**2) + T * (1 - phi)**2) / eta2
+        b = prior.mu_mean / prior.mu_sd**2 + ((1 - phi**2) * w0 + (1 - phi) * np.sum(z)) / eta2
+        mu1 = rng.normal(b / prec, np.sqrt(1 / prec))
 
-        # ----------------------
-        # Conditional on phi        (closed form does not exist, we use MH step)
-        # ----------------------
-        y_list = [traj[t].h_t[0] - p.mu[traj[t].s_t[0]] for t in range(1, T_plus_1)]
-        x_list = [traj[t-1].h_t[0] - p.mu[traj[t].s_t[0]] for t in range(1, T_plus_1)]
-        A = np.sum(np.square(x_list)) - (traj[0].h_t[0] - p.mu[traj[0].s_t[0]])**2
-        B = np.sum(np.multiply(y_list, x_list))
-        mu = B / A
-        sd = np.sqrt(p.eta2 / A)
+        # -----------------------
+        # Delta_k | mu1, Delta_{-k}, phi, eta2, x ~ TN_(0, inf)(m_k, V_k)
+        # Delta_k shifts the regimes k..K, so all time steps with s_t >= k contribute.
+        # -----------------------
+        for j in range(K - 1):          # diff[j] = Delta_{j+2}; affects 0-based regimes >= j + 1
+            k0 = j + 1
+            mu = regime_means(mu1, diff)
+            mu_minus = mu - diff[j] * (np.arange(K) >= k0)  # regime means without Delta_k
+            mask = s_curr >= k0
+            zk = h_curr[mask] - phi * h_prev[mask] - (1 - phi) * mu_minus[s_curr[mask]]
+            ind0 = float(s0 >= k0)
+            prec = 1 / prior.diff_sigma**2 + ((1 - phi**2) * ind0 + mask.sum() * (1 - phi)**2) / eta2
+            b = prior.diff_mean / prior.diff_sigma**2 + ((1 - phi**2) * ind0 * (h[0] - mu_minus[s0]) + (1 - phi) * np.sum(zk)) / eta2
+            m_k, sd_k = b / prec, np.sqrt(1 / prec)
+            diff[j] = truncnorm.rvs((0 - m_k) / sd_k, np.inf, loc=m_k, scale=sd_k, random_state=rng)
 
-        # truncated normal bounds
-        lo = (-1 - mu) / sd
-        hi = (1 - mu) / sd
-        phi_current = p.phi
+        # -----------------------
+        # phi | mu, eta2, x  (closed form does not exist, Metropolis-Hastings step)
+        # p(phi | .) ∝ N(phi; B/A, eta2/A) 1{|phi|<1} (1+phi)^(a-1/2) (1-phi)^(b-1/2)
+        # -----------------------
+        mu = regime_means(mu1, diff)
+        d = h - mu[s]                       # d_t = h_t - mu_{s_t}, t = 0..T
+        e = h_prev - mu[s_curr]             # e_t = h_{t-1} - mu_{s_t}, t = 1..T
+        A = np.sum(e**2) - d[0]**2
+        B = np.sum(d[1:] * e)
+        if A > 0:
+            m_phi, sd_phi = B / A, np.sqrt(eta2 / A)
+            lo, hi = (-1 - m_phi) / sd_phi, (1 - m_phi) / sd_phi
+            for _ in range(n_phi_steps):
+                phi_star = truncnorm.rvs(lo, hi, loc=m_phi, scale=sd_phi, random_state=rng)
+                if not (-1 < phi_star < 1):
+                    continue
+                log_alpha = (prior.phi_a - 0.5) * (np.log1p(phi_star) - np.log1p(phi)) \
+                          + (prior.phi_b - 0.5) * (np.log1p(-phi_star) - np.log1p(-phi))
+                if np.log(rng.uniform()) < min(0.0, log_alpha):
+                    phi = phi_star
+        # If A <= 0 (degenerate trajectory), phi is kept unchanged, which also leaves the conditional invariant.
 
-        for i in range(10):  # Run MH step for 10 iterations
-            phi_star = truncnorm.rvs(lo, hi, loc=mu, scale=sd)
-            log_alpha = (prior.phi_a - 0.5)*(np.log(1-phi_star) - np.log(1-phi_current))+(prior.phi_b - 0.5)* (np.log(1+phi_star) - np.log(1+phi_current))
-
-            if np.log(rng.uniform()) < min(0, log_alpha):
-                phi_current = phi_star
-
-        mu = np.concatenate(([mu1], mu1 + np.cumsum(diff)))
-        return MSSVParams.from_mu(mu, phi_current, eta2, P)
+        return MSSVParams.from_mu(regime_means(mu1, diff), phi, eta2, P)
 
     def _logpdf_conditional(self, p: MSSVParams, traj: List[MSSVState]) -> float:
         cfg = self.params["conditional"]

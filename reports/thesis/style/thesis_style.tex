@@ -117,6 +117,8 @@
 % ENG: page layout
 \renewcommand{\chaptermark}[1]{\markboth{\MakeUppercase{\thechapter.\ #1}}{}}
 \renewcommand{\sectionmark}[1]{\markright{\MakeUppercase{\thesection.\ #1}}}
+\setlength{\headheight}{14.5pt} % fancyhdr needs at least 14.5pt for the 12pt header
+\addtolength{\topmargin}{-2.5pt} % keep the text block at the same position
 \renewcommand{\headrulewidth}{0.5pt} % Header rule
 \renewcommand{\footrulewidth}{0pt} % Footer rule
 %
