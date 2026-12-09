@@ -1,0 +1,48 @@
+\begin{tikzpicture}[
+    x=1.55cm, y=4.2cm,
+    density/.style={line width=1.1pt},
+    faint/.style={densely dashed, gray!70, line width=0.8pt},
+    stem/.style={line width=1.4pt},
+    point/.style={circle, fill, inner sep=1.6pt},
+]
+    % Target p = N(1, 0.6^2) and proposal q = N(0, 1.2^2).
+    \def\p(#1){exp(-((#1)-1)^2/0.72)/(0.6*sqrt(2*pi))}
+    \def\q(#1){exp(-(#1)^2/2.88)/(1.2*sqrt(2*pi))}
+    % Illustrative draws from q.
+    \def\samples{-2.1,-1.4,-0.9,-0.45,-0.1,0.35,0.8,1.25,1.9,2.6}
+    % Height of a stem of mass 1/N, in y units.
+    \def\hzero{0.2}
+
+    % ---------- Top panel: equally weighted samples from q ----------
+    \begin{scope}
+        \draw[-{Stealth[scale=1.1]}] (-3.6,0) -- (3.7,0) node[right] {$x$};
+        \draw[faint] plot[domain=-3.5:3.5, samples=120, smooth] (\x, {\p(\x)});
+        \draw[density, gray!40!black] plot[domain=-3.5:3.5, samples=120, smooth] (\x, {\q(\x)});
+        \node[gray!40!black, anchor=south] at (-2.75,{\q(-2.75)+0.02}) {$q(x)$};
+        \node[gray, anchor=west] at (1.75,{\p(1.75)+0.04}) {$p(x)$};
+        \foreach \s in \samples {
+            \draw[stem, gray!40!black] (\s,0) -- (\s,\hzero);
+            \node[point, gray!40!black] at (\s,\hzero) {};
+        }
+        \node[anchor=west, align=left, font=\small] at (2.05,0.5)
+            {$\hat{q}_N$: every sample\\has mass $1/N$};
+    \end{scope}
+
+    % ---------- Bottom panel: the same samples, weighted by w = p/q ----------
+    \begin{scope}[yshift=-4.0cm]
+        \draw[-{Stealth[scale=1.1]}] (-3.6,0) -- (3.7,0) node[right] {$x$};
+        \draw[faint] plot[domain=-3.5:3.5, samples=120, smooth] (\x, {\q(\x)});
+        \draw[density, blue!60!black] plot[domain=-3.5:3.5, samples=120, smooth] (\x, {\p(\x)});
+        \node[blue!60!black, anchor=south] at (1,{\p(1)+0.01}) {$p(x)$};
+        \node[gray, anchor=south] at (-2.75,{\q(-2.75)+0.02}) {$q(x)$};
+        \draw[densely dotted, gray] (-3.5,\hzero) -- (3.5,\hzero);
+        \node[anchor=east, font=\small, gray!40!black] at (-3.5,\hzero) {$1/N$};
+        \foreach \s in \samples {
+            \pgfmathsetmacro{\h}{\hzero*(\p(\s))/(\q(\s))}
+            \draw[stem, blue!60!black] (\s,0) -- (\s,\h);
+            \node[point, blue!60!black] at (\s,\h) {};
+        }
+        \node[anchor=west, align=left, font=\small] at (2.05,0.5)
+            {$\hat{p}_N^{\mathrm{IS}}$: sample $X_i$\\has mass $w(X_i)/N$};
+    \end{scope}
+\end{tikzpicture}

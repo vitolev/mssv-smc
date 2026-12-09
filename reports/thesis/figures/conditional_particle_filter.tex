@@ -1,0 +1,51 @@
+\begin{tikzpicture}[
+    particle/.style={circle, draw, minimum size=1.15cm, inner sep=0pt},
+    alive/.style={particle, fill=gray!20},
+    dead/.style={particle, dashed, draw=gray, text=gray},
+    reference/.style={particle, fill=orange!35, draw=orange!70!black, line width=1.1pt},
+    refpath/.style={particle, fill=orange!35, draw=blue!60!black, line width=1.6pt},
+    onpath/.style={particle, fill=blue!18, draw=blue!60!black, line width=1.1pt},
+    edge/.style={-{Stealth[scale=1.3]}, gray!70!black},
+    refedge/.style={-{Stealth[scale=1.3]}, orange!70!black, line width=1.3pt},
+    pathedge/.style={-{Stealth[scale=1.3]}, blue!60!black, line width=1.3pt},
+]
+    % Particle 1 is the reference trajectory x^*_{0:3}. Particle styles:
+    % "reference" = reference only, "refpath" = reference and returned trajectory,
+    % "onpath" = returned trajectory only, "alive"/"dead" = with/without descendants at t=3.
+    \foreach \t/\j/\s in {
+        0/1/refpath, 0/2/alive,  0/3/dead,   0/4/alive, 0/5/dead,
+        1/1/refpath, 1/2/alive,  1/3/dead,   1/4/alive, 1/5/dead,
+        2/1/reference, 2/2/onpath, 2/3/alive, 2/4/dead, 2/5/alive,
+        3/1/reference, 3/2/onpath, 3/3/alive, 3/4/alive, 3/5/alive} {
+        \ifnum\j=1
+            \node[\s] (X\t\j) at (4*\t,-1.5*\j) {$x_{\t}^{*}$};
+        \else
+            \node[\s] (X\t\j) at (4*\t,-1.5*\j) {$X_{\t}^{(\j)}$};
+        \fi
+    }
+
+    % Edges: particle i at time t is propagated from its ancestor A_{t-1}^{(i)}.
+    \foreach \t/\i/\a/\s in {
+        1/1/1/refedge, 1/2/2/edge, 1/3/3/edge, 1/4/4/edge, 1/5/5/edge,
+        2/1/1/refedge, 2/2/1/pathedge, 2/3/2/edge, 2/4/4/edge, 2/5/4/edge,
+        3/1/1/refedge, 3/2/2/pathedge, 3/3/3/edge, 3/4/5/edge, 3/5/5/edge} {
+        \pgfmathtruncatemacro{\p}{\t-1}
+        \draw[\s] (X\p\a.east) -- (X\t\i.west);
+    }
+
+    % Time labels.
+    \foreach \t in {0,1,2,3} {
+        \node[above, yshift=0.35cm] at (X\t1.north) {$t=\t$};
+    }
+
+    % Selected index at the final time.
+    \node[right, xshift=0.15cm, blue!60!black] at (X32.east) {$B=2$};
+
+    % Ancestor indices of each resampling step; the reference keeps A_t^{(1)} = 1.
+    \foreach \t/\anc in {
+        0/{\mathbf{1},2,3,4,5},
+        1/{\mathbf{1},1,2,4,4},
+        2/{\mathbf{1},2,3,5,5}} {
+        \node[below, font=\small] at (4*\t+2,-8.3) {$A_{\t}^{(1:5)} = (\anc)$};
+    }
+\end{tikzpicture}

@@ -1,0 +1,47 @@
+\begin{tikzpicture}[
+    x=11cm, y=1cm,
+    segment/.style={draw, minimum height=0.55cm},
+    point/.style={circle, fill=blue!60!black, inner sep=1.7pt},
+    stratum/.style={densely dashed, gray},
+]
+    % Normalized weights (0.05, 0.40, 0.10, 0.30, 0.15) and their cumulative sums F_j.
+    \def\cum{0/0.05/1, 0.05/0.45/2, 0.45/0.55/3, 0.55/0.85/4, 0.85/1/5}
+
+    % One row per scheme: vertical position, name, points V^{(1:5)}, offspring counts N^{(1:5)}.
+    \foreach \row/\name/\pts/\off in {
+        0/Multinomial/{0.08,0.21,0.30,0.66,0.93}/{0,3,0,1,1},
+        -2.1/Stratified/{0.13,0.27,0.52,0.74,0.83}/{0,2,1,2,0},
+        -4.2/Systematic/{0.12,0.32,0.52,0.72,0.92}/{0,2,1,1,1}} {
+        \begin{scope}[yshift=\row cm]
+            \node[anchor=east, font=\small] at (-0.02,0) {\name};
+            % Cumulative weights as segments of [0,1).
+            \foreach \a/\b/\j in \cum {
+                \fill[gray!15] (\a,-0.28) rectangle (\b,0.28);
+                \draw (\a,-0.28) rectangle (\b,0.28);
+                \node[font=\scriptsize, gray!40!black] at ({(\a+\b)/2},0) {$\j$};
+            }
+            % Strata of width 1/N for stratified and systematic resampling.
+            \ifdim\row pt<0pt
+                \foreach \k in {0.2,0.4,0.6,0.8} {
+                    \draw[stratum] (\k,0.28) -- (\k,0.62);
+                }
+            \fi
+            % Points V^{(i)} and the ancestor index they select.
+            \foreach \v in \pts {
+                \draw[-{Stealth[scale=0.9]}, blue!60!black, line width=0.9pt] (\v,0.62) -- (\v,0.28);
+                \node[point] at (\v,0.66) {};
+            }
+            \node[anchor=west, font=\small] at (1.02,0) {$N^{(1:5)} = (\off)$};
+        \end{scope}
+    }
+
+    % Axis below the last row.
+    \begin{scope}[yshift=-4.2cm]
+        \foreach \a/\lab in {0/0, 0.05/F_1, 0.45/F_2, 0.55/F_3, 0.85/F_4, 1/F_5{=}1} {
+            \draw (\a,-0.28) -- (\a,-0.4) node[below, font=\scriptsize] {$\lab$};
+        }
+    \end{scope}
+
+    % Expected offspring counts.
+    \node[anchor=west, font=\small] at (1.02,1.1) {$N\tilde{w}^{(1:5)} = (0.25,2,0.5,1.5,0.75)$};
+\end{tikzpicture}
