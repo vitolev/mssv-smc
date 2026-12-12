@@ -66,7 +66,7 @@ Slovenian: {\bf \SLONaslov}\\
 English: {\bf \ENGNaslov}
 %\end{minipage}
 
-This topic was already approved last year: \textit{NO}
+This topic was already approved last year: \textit{YES}
  
 I declare that the mentors listed below have approved the submission of the thesis topic proposal described in the remainder of this document.
 
@@ -103,13 +103,12 @@ Full Bayesian inference that jointly estimates latent states and all model param
 
 \ContributionsParagraph
 This thesis will develop a Bayesian inference framework for MSSV models using SMC methods. The main contributions are:
-(1) the implementation of Bayesian inference framework using PMCMC \cite{AndrieuDoucetHolenstein2010} and SMC² \cite{ChopinJacobPapaspiliopoulos2012} to jointly infer latent volatility, regime states, and model parameters;
-(2) a comparison of SMC-based inference with conventional MCMC methods; and
-(3) an analysis on equity and cryptocurrency data evaluating the forecasting performance of MSSV models relative to standard volatility benchmarks such as GARCH \cite{Bollerslev1986}.
+(1) the implementation of Bayesian inference framework using PMCMC \cite{AndrieuDoucetHolenstein2010} and SMC² \cite{ChopinJacobPapaspiliopoulos2012} to jointly infer latent volatility, regime states, and model parameters; and
+(2) an analysis on equity and cryptocurrency data evaluating the forecasting performance of MSSV models relative to standard volatility benchmarks such as GARCH \cite{Bollerslev1986}.
 
 \MethodologyParagraph
-The methodology will be implemented in Python and validated using both simulated and real financial time series. Performance of SMC methods will be evaluated against conventional MCMC methods, with a focus on computational cost and estimation efficiency.
-In addition, the MSSV model’s forecasting ability will be compared to standard volatility models such as GARCH, using realized volatility as the benchmark.
+The methodology will be implemented in Python and validated using both simulated and real financial time series. Performance of SMC methods will be evaluated between each other, with a focus on computational cost and estimation efficiency.
+In addition, the MSSV model’s forecasting ability will be compared to standard volatility models such as GARCH, using realized volatility as the benchmark, as well as evaluating the model’s ability to capture regime changes in financial markets, by comparing the inferred regime states to known market events.
 
  
 \bibliography{bib/references}

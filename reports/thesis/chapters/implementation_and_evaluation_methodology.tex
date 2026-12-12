@@ -101,7 +101,7 @@ The Bitcoin data was obtained from the \emph{Bitcoin Historical Data} dataset
 published by Zielak on Kaggle \cite{zielak2017bitcoin}.  The dataset contains
 Bitcoin market data at one-minute intervals, including open, high, low, close,
 and volume fields spanning from January 1, 2012 to July 16, 2026.
-For every day we calculated its close-to-close log-return, that is being used as the input for the MSSV model.  
+For every day we calculated its daily close-to-close log-return, that is being used as the input for the MSSV model.  
 The first observation, for which no preceding close exists, was removed. 
 In total this gives us $T=5310$ daily log-returns.  
 
@@ -115,10 +115,10 @@ was not combined with the Kaggle series.
 
 \subsection{S\&P~500 Data}
 Daily S\&P~500 data (ticker symbol \texttt{\textasciicircum SPX}) was obtained from Yahoo
-Finance's historical-data page \cite{yahoofinance2026sp500}. The dataset contains daily open, high, low, close, and volume fields spanning from December 30, 1927 to July 2, 2026. 
-We calculated close-to-close log-returns for every day, but because the market is closed on weekends and holidays, we end up with fewer observations than there are calendar days. 
+Finance's historical data page \cite{yahoofinance2026sp500}. The dataset contains daily open, high, low, close, and volume fields spanning from December 30, 1927 to July 2, 2026.
+We calculated close-to-close log-returns for every day, but because the market is closed on weekends and holidays, we end up with fewer observations than there are calendar days.
 
-To obtain the realized-variance series, we used the Oxford-Man Institute
+To obtain the realized variance series, we used the Oxford-Man Institute
 realized volatility indices \cite{oxfordman2022realizedvolatility}.  The data
 were retrieved from the archived download of the Oxford-Man Institute
 website. The data contains already calculated realized variances for the S\&P~500 index, based on 5-minute intraday returns, from January 3, 2000 to February 25, 2022.
@@ -129,7 +129,7 @@ c = \frac{\frac{1}{T}\sum_{t=1}^T \left(Y_t - \hat{\mu}_t\right)^2}{\frac{1}{T}\
 \]
 to account for the overnight effect, as described in Section \ref{sec:overnight_returns}. 
 
-The model was then fitted on the daily data from January 3, 2000 onwards, as we have the realized variance for most of that period. This gives us $T=6663$ observations. The short period when the realized variance is not available was still used for fitting, but excluded from the evaluation of the latent volatility.
+The model was then fitted on the daily data from January 3, 2000 onwards, as we have the realized variance for most of that period. This gives us $T=6663$ observations. The period when the realized variance is not available was still used for fitting, but excluded from the evaluation of the latent volatility.
 The daily data before the fitting period was then used for prior elicitation.
 
 \section{Prior elicitation}
@@ -163,9 +163,9 @@ the Bitcoin and S\&P~500 experiments explore the smoothing, filtering, and predi
 
 \subsection{Synthetic data evaluation}
 
-Since the data-generating parameters and latent trajectories are known, they provide reference values for evaluating parameter and state inference.
+Since the data generating parameters and latent trajectories are known, they provide reference values for evaluating parameter and state inference.
 
-For each model parameter, posterior summaries are compared with the corresponding data-generating value. We report the posterior mean and central 95\% credible interval, and assess whether the true value is contained within the interval.
+For each model parameter, posterior summaries are compared with the corresponding data generating value. We report the posterior mean and central 95\% credible interval, and assess whether the true value is contained within the interval.
 
 Since $h_t$ represents the log variance, with $\sigma_t^2 = \exp(h_t)$, there are several possible ways to evaluate the accuracy of the inferred volatility. We focus on variance rather than volatility or log variance because realized variance, which is used as a proxy for the latent variance in the financial data application, is measured on the variance scale.
 We consider the following two losses:
@@ -216,7 +216,7 @@ Comparing the inferred regimes with the true regime sequence $s_{1:T}$, we calcu
 
 \subsection{Evaluation on financial data}
 
-Unlike the synthetic data experiments, the true parameter values and latent trajectories are unknown for real-world data. Consequently, parameter inference cannot be evaluated against known generating values, nor can the accuracy of the inferred latent volatility and regime sequences be assessed directly.
+Unlike the synthetic data experiments, the true parameter values and latent trajectories are unknown for real world data. Consequently, parameter inference cannot be evaluated against known generating values, nor can the accuracy of the inferred latent volatility and regime sequences be assessed directly.
 
 For model parameters, we therefore report posterior summaries, consisting of the posterior mean and central 95\% credible interval, to describe the uncertainty associated with the parameter estimates.
 
