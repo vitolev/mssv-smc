@@ -40,9 +40,17 @@ def multinomial_resampling(weights: np.ndarray, rng: np.random.Generator = None,
     if N_out is None:
         N_out = N
     cdf = np.cumsum(weights)
+    cdf[-1] = 1.0  # guard against round-off in the cumulative sum
 
-    u = rng.uniform(0.0, 1.0, size=N_out)
+    # Sorted i.i.d. U(0,1) order statistics in O(N) via normalized exponential spacings.
+    # searchsorted with sorted queries is much faster (cache friendly) than with unsorted ones.
+    e = np.cumsum(rng.standard_exponential(N_out + 1))
+    u = e[:-1] / e[-1]
     indices = np.searchsorted(cdf, u)
+
+    # Random permutation restores the exchangeable ordering of i.i.d. multinomial draws.
+    # This matters e.g. in the conditional PF, where slot 0 is overwritten by the reference lineage.
+    rng.shuffle(indices)
 
     return indices
 

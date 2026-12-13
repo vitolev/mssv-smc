@@ -879,9 +879,11 @@ class MSSVModel(StateSpaceModel):
         N = len(state)
 
         # Regime transition
-        probs = theta.P[s_prev]
-        u = self.rng.random(probs.shape[0])     # (N,): random uniform values [0,1)
-        s_t = np.sum(np.cumsum(probs, axis=1) < u[:, None], axis=1)     # (N,): new regime indices
+        # Cumulative transition probabilities are computed once on the (K, K) matrix instead of on the
+        # gathered (N, K) rows; the last column (= 1) is never exceeded by u, so it is dropped.
+        cum_P = np.cumsum(theta.P, axis=1)[:, :-1]
+        u = self.rng.random(N)                  # (N,): random uniform values [0,1)
+        s_t = np.sum(cum_P[s_prev] < u[:, None], axis=1)     # (N,): new regime indices
 
         # Volatility transition
         mu = theta.mu[s_t]
