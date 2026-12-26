@@ -482,7 +482,7 @@ class MSSVProposal(StateSpaceModelProposal):
        
     def _sample_conditional(self, rng: np.random.Generator, p: MSSVParams, traj: List[MSSVState], n_phi_steps: int = 10) -> MSSVParams:
         """
-        One Gibbs sweep over the parameters given a trajectory x_{0:T} (thesis Section 3.9.4, Appendix A).
+        One Gibbs sweep over the parameters given a trajectory x_{0:T}.
 
         The parameters are updated in the order P, eta2, mu1, Delta_2..Delta_K, phi, and every update
         conditions on the most recent values of all other parameters. All updates except phi are exact

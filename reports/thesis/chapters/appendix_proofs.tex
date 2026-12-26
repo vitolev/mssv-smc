@@ -1,0 +1,353 @@
+\chapter{Proofs}
+\label{app:proofs}
+This appendix contains the longer proofs of the results in Chapter~\ref{chap:sequential_monte_carlo}.
+
+\section{Unbiasedness of the particle filter}
+\label{app:pf_unbiased}
+We follow the argument of \cite[Proposition~16.3]{chopin2020smc}, where the proof is written out for a single time step, but carry out the induction over all time steps and allow for functions of trajectories.
+
+\begin{proof}[Proof of Lemma~\ref{lem:pf_unnormalized_unbiased}]
+    The proof is by induction on $t$.
+
+    \emph{Base case.} For $t=0$, the trajectories $X_{0:0}^{[i]} = X_0^{(i)}$ are i.i.d.\ draws from $q_0$ with importance weights $\alpha_0^{(i)}$, so the left-hand side of~\eqref{eq:pf_unnormalized_unbiased} is the expectation of an ordinary importance sampling estimator with unnormalized target $\chi$. As in the proof of Proposition~\ref{prop:importance_sampling},
+    \begin{align}
+        E\left[\frac{1}{N}\sum_{i=1}^{N} \alpha_0^{(i)}\rho(X_0^{(i)})\right] &= \int \rho(x_0)\frac{\chi(x_0\mid\theta)}{q_0(x_0\mid\theta)}q_0(x_0\mid\theta)\,\mathrm{d}x_0 \\
+        &= \int \rho(x_0)\,\chi(x_0\mid\theta)\,\mathrm{d}x_0.
+    \end{align}
+
+    \emph{Induction step.} Let $t\ge 1$ and assume that the claim holds at time $t-1$ for every non-negative measurable function. Let $\mathcal{G}_{t-1}$ denote all random variables generated up to and including the resampling of the particles at time $t-1$, that is, the particles $X_{0:t-1}^{(1:N)}$ and the ancestor indices $A_{0:t-1}^{(1:N)}$, and let $\mathcal{G}_{t-1}^{-}$ denote those generated before this resampling step, that is, $\mathcal{G}_{t-1}$ without $A_{t-1}^{(1:N)}$.
+
+    \emph{Propagation.} Given $\mathcal{G}_{t-1}$, the particle $X_t^{(i)}$ is drawn from the proposal in~\eqref{eq:pf_propagation}, which cancels against the denominator of $\alpha_t^{(i)}$. By~\eqref{eq:pf_trajectory}, $X_{0:t}^{[i]} = (X_{0:t-1}^{[A_{t-1}^{(i)}]},X_t^{(i)})$, so
+    \begin{align}
+        E\left[\alpha_t^{(i)}\,\rho(X_{0:t}^{[i]})\,\middle|\,\mathcal{G}_{t-1}\right] &= \int f(y_t\mid x_t,\theta)\,\rho\left(X_{0:t-1}^{[A_{t-1}^{(i)}]},x_t\right) \\
+        &\qquad\quad \times p\left(x_t\mid X_{t-1}^{(A_{t-1}^{(i)})},\theta\right)\mathrm{d}x_t \\
+        &= \bar{\rho}\left(X_{0:t-1}^{[A_{t-1}^{(i)}]}\right),
+    \end{align}
+    where
+    \begin{equation}
+        \bar{\rho}(x_{0:t-1}) = \int f(y_t\mid x_t,\theta)\,\rho(x_{0:t-1},x_t)\,p(x_t\mid x_{t-1},\theta)\,\mathrm{d}x_t
+    \end{equation}
+    is again a non-negative measurable function of trajectories, now of length $t$. The support condition ensures that no part of the integral is lost. Since $\hat{p}^{\mathrm{PF}}_{t-1}$ is a function of $\mathcal{G}_{t-1}$ and trajectory $j$ is the ancestor of $N_{t-1}^{(j)}$ trajectories,
+    \begin{align}
+        E\left[\hat{p}^{\mathrm{PF}}_{t-1}\,\frac{1}{N}\sum_{i=1}^{N} \alpha_t^{(i)}\,\rho(X_{0:t}^{[i]}) \,\middle|\, \mathcal{G}_{t-1}\right] &= \hat{p}^{\mathrm{PF}}_{t-1}\,\frac{1}{N}\sum_{i=1}^{N} \bar{\rho}\left(X_{0:t-1}^{[A_{t-1}^{(i)}]}\right) \\
+        &= \hat{p}^{\mathrm{PF}}_{t-1}\,\frac{1}{N}\sum_{j=1}^{N} N_{t-1}^{(j)}\,\bar{\rho}(X_{0:t-1}^{[j]}).
+        \label{eq:pf_propagation_step}
+    \end{align}
+
+    \emph{Resampling.} The estimator $\hat{p}^{\mathrm{PF}}_{t-1}$ is a function of $\mathcal{G}_{t-1}^{-}$, and since, by Definition~\ref{def:resampling}, the ancestor indices are independent of everything generated before the resampling step given the normalized weights, conditioning on $\mathcal{G}_{t-1}^{-}$ affects the offspring counts only through the normalized weights. Proposition~\ref{prop:resampling_unbiased}, applied to the trajectories $X_{0:t-1}^{[1:N]}$ with $g = \bar{\rho}$, therefore gives
+    \begin{align}
+        E\left[\hat{p}^{\mathrm{PF}}_{t-1}\,\frac{1}{N}\sum_{j=1}^{N}N_{t-1}^{(j)}\,\bar{\rho}(X_{0:t-1}^{[j]}) \,\middle|\, \mathcal{G}_{t-1}^{-}\right] &= \hat{p}^{\mathrm{PF}}_{t-1}\sum_{j=1}^{N} \tilde{w}_{t-1}^{(j)}\,\bar{\rho}(X_{0:t-1}^{[j]}) \\
+        &= \hat{p}^{\mathrm{PF}}_{t-2}\,\frac{1}{N}\sum_{j=1}^{N} \alpha_{t-1}^{(j)}\,\bar{\rho}(X_{0:t-1}^{[j]}),
+        \label{eq:pf_resampling_step}
+    \end{align}
+    where the last equality follows from
+    \begin{equation}
+        \hat{p}^{\mathrm{PF}}_{t-1}\,\tilde{w}_{t-1}^{(j)} = \hat{p}^{\mathrm{PF}}_{t-2}\left(\frac{1}{N}\sum_{k=1}^{N}\alpha_{t-1}^{(k)}\right)\frac{\alpha_{t-1}^{(j)}}{\sum_{k=1}^{N}\alpha_{t-1}^{(k)}} = \hat{p}^{\mathrm{PF}}_{t-2}\,\frac{\alpha_{t-1}^{(j)}}{N}.
+        \label{eq:pf_weight_identity}
+    \end{equation}
+
+    \emph{Conclusion.} It remains to combine the two steps. Write
+    \begin{equation}
+        Z_t = \hat{p}^{\mathrm{PF}}_{t-1}\,\frac{1}{N}\sum_{i=1}^{N}\alpha_t^{(i)}\rho(X_{0:t}^{[i]})
+    \end{equation}
+    for the random variable inside the expectation in~\eqref{eq:pf_unnormalized_unbiased}. Since $\mathcal{G}_{t-1}^{-}$ is contained in $\mathcal{G}_{t-1}$, the law of total expectation allows us to average out the randomness in two stages, first the propagation at time $t$ and then the resampling at time $t-1$,
+    \begin{equation}
+        E\left[Z_t\right] = E\left[E\left[E\left[Z_t\mid\mathcal{G}_{t-1}\right]\,\middle|\,\mathcal{G}_{t-1}^{-}\right]\right].
+    \end{equation}
+    The innermost conditional expectation is given by~\eqref{eq:pf_propagation_step}, and the conditional expectation of the result given $\mathcal{G}_{t-1}^{-}$ is given by~\eqref{eq:pf_resampling_step}. Therefore
+    \begin{equation}
+        E\left[Z_t\right] = E\left[\hat{p}^{\mathrm{PF}}_{t-2}\,\frac{1}{N}\sum_{j=1}^{N} \alpha_{t-1}^{(j)}\,\bar{\rho}(X_{0:t-1}^{[j]})\right].
+    \end{equation}
+    The right-hand side has exactly the form of the left-hand side of~\eqref{eq:pf_unnormalized_unbiased}, only at time $t-1$ and with the function $\bar{\rho}$ in place of $\rho$. Because $\bar{\rho}$ is non-negative, the induction hypothesis applies and gives
+    \begin{equation}
+        E\left[Z_t\right] = \int \bar{\rho}(x_{0:t-1})\,p(x_{0:t-1},y_{1:t-1}\mid\theta)\,\mathrm{d}x_{0:t-1}.
+    \end{equation}
+    Inserting the definition of $\bar{\rho}$ turns this into a double integral,
+    \begin{equation}
+        E\left[Z_t\right] = \iint \rho(x_{0:t})\,f(y_t\mid x_t,\theta)\,p(x_t\mid x_{t-1},\theta)\,p(x_{0:t-1},y_{1:t-1}\mid\theta)\,\mathrm{d}x_t\,\mathrm{d}x_{0:t-1}.
+    \end{equation}
+    By Proposition~\ref{prop:joint_density}, extending the joint density by one time step multiplies it by the transition and observation densities,
+    \begin{equation}
+        p(x_{0:t},y_{1:t}\mid\theta) = p(x_{0:t-1},y_{1:t-1}\mid\theta)\,p(x_t\mid x_{t-1},\theta)\,f(y_t\mid x_t,\theta),
+    \end{equation}
+    so the product of the three densities in the double integral is the joint density of $(x_{0:t},y_{1:t})$, and
+    \begin{equation}
+        E\left[Z_t\right] = \int\rho(x_{0:t})\,p(x_{0:t},y_{1:t}\mid\theta)\,\mathrm{d}x_{0:t},
+    \end{equation}
+    which is the claim at time $t$. The order of integration may be exchanged because all integrands are non-negative.
+\end{proof}
+
+\section{Detailed balance of Metropolis-Hastings}
+\label{app:mh_detailed_balance}
+
+\begin{proof}[Proof of Theorem~\ref{thm:mh_detailed_balance}]
+    We start with
+    \begin{equation*}
+        \pi(\theta)K_{\mathrm{MH}}(\theta' \mid \theta) = \pi(\theta)\alpha(\theta,\theta')q(\theta' \mid \theta) + \pi(\theta)r(\theta)\delta(\theta' - \theta)
+    \end{equation*}
+    and consider each term on its own. The first term can be expanded as
+    \begin{align*}
+        \pi(\theta)\alpha(\theta,\theta')q(\theta' \mid \theta) &= \pi(\theta)q(\theta' \mid \theta) \min\left\{1,\, \frac{\pi(\theta')\,q(\theta\mid\theta')}{\pi(\theta)\,q(\theta'\mid\theta)}\right\} \\
+        &= \min\left\{\pi(\theta)\,q(\theta' \mid \theta), \, \pi(\theta')\,q(\theta \mid \theta')\right\} \\
+        &= \pi(\theta')q(\theta \mid \theta') \min\left\{1,\, \frac{\pi(\theta)\,q(\theta'\mid\theta)}{\pi(\theta')\,q(\theta\mid\theta')}\right\} \\
+        &= \pi(\theta')\alpha(\theta',\theta)q(\theta \mid \theta').
+    \end{align*}
+    This equality holds pointwise, so both sides also have the same integral against every non-negative measurable function. The second term contains a point mass, so we have to show that its integrals agree. Let $g$ be a non-negative measurable function on $\Theta\times\Theta$. By the defining property~\eqref{eq:dirac_delta} of the Dirac delta, applied first to the integral over $\theta'$ and then to the integral over $\theta$,
+    \begin{align*}
+        \iint g(\theta,\theta')\,\pi(\theta)r(\theta)\delta(\theta'-\theta)\,\mathrm{d}\theta'\,\mathrm{d}\theta &= \int g(\theta,\theta)\,\pi(\theta)r(\theta)\,\mathrm{d}\theta, \\
+        \iint g(\theta,\theta')\,\pi(\theta')r(\theta')\delta(\theta-\theta')\,\mathrm{d}\theta\,\mathrm{d}\theta' &= \int g(\theta',\theta')\,\pi(\theta')r(\theta')\,\mathrm{d}\theta'.
+    \end{align*}
+    The two integrals on the right differ only in the name of the integration variable, so they are equal. Since $g$ was arbitrary,
+    \begin{equation*}
+        \pi(\theta)r(\theta)\delta(\theta' - \theta) = \pi(\theta')r(\theta')\delta(\theta - \theta').
+    \end{equation*}
+    Together this gives us
+    \begin{align*}
+        \pi(\theta)K_{\mathrm{MH}}(\theta' \mid \theta) &= \pi(\theta)\alpha(\theta,\theta')q(\theta' \mid \theta) + \pi(\theta)r(\theta)\delta(\theta' - \theta) \\
+        &= \pi(\theta')\alpha(\theta',\theta)q(\theta \mid \theta') + \pi(\theta')r(\theta')\delta(\theta - \theta') \\
+        &= \pi(\theta')K_{\mathrm{MH}}(\theta \mid \theta'),
+    \end{align*}
+    which is exactly the detailed balance condition we had to prove.
+\end{proof}
+
+\section{Latent state estimation with PMMH}
+\label{app:pmmh_joint}
+
+\begin{proof}[Proof of Theorem~\ref{thm:pmmh_joint}]
+    Since $(\theta_m,U_m)\sim\bar{\pi}(\theta,u\mid y_{1:T})$ and $B_m$ is drawn according to~\eqref{eq:trajectory_selection}, the triple $(\theta_m,U_m,B_m)$ has the density
+    \begin{equation}
+        \begin{split}
+            \bar{\pi}(\theta,u,b\mid y_{1:T}) &= \bar{\pi}(\theta,u\mid y_{1:T})\,\tilde{w}_T^{(b)}(\theta,u,y_{1:T}) \\
+            &= \frac{p(\theta)\,\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})\,\tilde{w}_T^{(b)}(\theta,u,y_{1:T})}{p(y_{1:T})}.
+        \end{split}
+        \label{eq:extended_target_index}
+    \end{equation}
+    Let $g$ be any non-negative measurable function of $(\theta,x_{0:T})$, and write $x_{0:T}^{[b]}$ for the trajectories contained in $u$. The selected trajectory is $X_{0:T,m} = X_{0:T}^{[B_m]}$, so the expectation of $g(\theta_m,X_{0:T,m})$ is obtained by integrating $g(\theta,x_{0:T}^{[b]})$ against the density~\eqref{eq:extended_target_index}, that is, by integrating over $\theta$ and $u$ and summing over $b$,
+    \begin{equation}
+        E\left[g\left(\theta_m,X_{0:T,m}\right)\right] = \int\frac{p(\theta)}{p(y_{1:T})}\,I(\theta)\,\mathrm{d}\theta,
+        \label{eq:pmmh_trajectory_expectation}
+    \end{equation}
+    where
+    \begin{equation}
+        I(\theta) = \int\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})\sum_{b=1}^{N}\tilde{w}_T^{(b)}(\theta,u,y_{1:T})\,g\left(\theta,x_{0:T}^{[b]}\right)\mathrm{d}u.
+        \label{eq:pmmh_trajectory_inner}
+    \end{equation}
+    It remains to compute $I(\theta)$ for a fixed $\theta$. We do this in three steps.
+
+    \emph{(a) $I(\theta)$ is an expectation over one run of the filter.} Recall that $\psi(\cdot\mid\theta,y_{1:T})$ is the density of all random variables $U$ generated by one run of the filter at $\theta$. By the definition of the expectation, $\int h(u)\,\psi(u\mid\theta,y_{1:T})\,\mathrm{d}u = E[h(U)]$ for $U\sim\psi(\cdot\mid\theta,y_{1:T})$, so
+    \begin{equation}
+        I(\theta) = E\left[\hat{Z}(\theta,U,y_{1:T})\sum_{b=1}^{N}\tilde{w}_T^{(b)}\,g\left(\theta,X_{0:T}^{[b]}\right)\right],
+    \end{equation}
+    where the expectation is over one ordinary run of the filter at $\theta$, and $X_{0:T}^{[b]}$ and $\tilde{w}_T^{(b)}$ are the trajectories and the weights of this run.
+
+    \emph{(b) Removing the normalization of the weights.} By Definition~\ref{def:pf_marginal_likelihood_estimator}, $\hat{Z}(\theta,U,y_{1:T}) = \hat{p}^{\mathrm{PF}}_T$ is the product of the averages of the incremental weights, so its last factor is $\frac{1}{N}\sum_{k=1}^{N}\alpha_T^{(k)}$, that is, $\hat{p}^{\mathrm{PF}}_T = \hat{p}^{\mathrm{PF}}_{T-1}\cdot\frac{1}{N}\sum_{k=1}^{N}\alpha_T^{(k)}$. The normalized weights are $\tilde{w}_T^{(b)} = \alpha_T^{(b)}/\sum_{k=1}^{N}\alpha_T^{(k)}$ by~\eqref{eq:pf_normalized_weights}. In the product, the sum of the incremental weights cancels,
+    \begin{equation}
+        \hat{Z}(\theta,U,y_{1:T})\,\tilde{w}_T^{(b)} = \hat{p}^{\mathrm{PF}}_{T-1}\left(\frac{1}{N}\sum_{k=1}^{N}\alpha_T^{(k)}\right)\frac{\alpha_T^{(b)}}{\sum_{k=1}^{N}\alpha_T^{(k)}} = \hat{p}^{\mathrm{PF}}_{T-1}\,\frac{\alpha_T^{(b)}}{N},
+    \end{equation}
+    which is the identity~\eqref{eq:pf_weight_identity} at $t=T$. Inserting this into the expectation from step (a) gives
+    \begin{equation}
+        I(\theta) = E\left[\hat{p}^{\mathrm{PF}}_{T-1}\,\frac{1}{N}\sum_{b=1}^{N}\alpha_T^{(b)}\,g\left(\theta,X_{0:T}^{[b]}\right)\right].
+    \end{equation}
+    The self-normalized weights, which are the source of the bias of a single run, have been replaced by the unnormalized incremental weights.
+
+    \emph{(c) Applying the lemma.} The last expectation has exactly the form of the left-hand side of~\eqref{eq:pf_unnormalized_unbiased} at $t=T$, with the non-negative measurable function $\rho(x_{0:T}) = g(\theta,x_{0:T})$, in which $\theta$ is fixed. The bootstrap filter satisfies the assumptions of Lemma~\ref{lem:pf_unnormalized_unbiased}, as noted in the proof of Theorem~\ref{thm:pmmh_exact}, so the lemma gives
+    \begin{equation}
+        I(\theta) = \int g(\theta,x_{0:T})\,p(x_{0:T},y_{1:T}\mid\theta)\,\mathrm{d}x_{0:T}.
+    \end{equation}
+
+    Inserting this into~\eqref{eq:pmmh_trajectory_expectation} and using Bayes' theorem, $p(\theta)\,p(x_{0:T},y_{1:T}\mid\theta)/p(y_{1:T}) = p(\theta,x_{0:T}\mid y_{1:T})$, we obtain
+    \begin{equation}
+        E\left[g\left(\theta_m,X_{0:T,m}\right)\right] = \iint g(\theta,x_{0:T})\,p(\theta,x_{0:T}\mid y_{1:T})\,\mathrm{d}x_{0:T}\,\mathrm{d}\theta.
+    \end{equation}
+    Since this holds for every non-negative $g$, in particular for indicator functions of measurable sets, $(\theta_m,X_{0:T,m})$ is distributed according to the joint posterior.
+\end{proof}
+
+\section{Invariance of Gibbs updates}
+\label{app:gibbs_invariance}
+
+\begin{proof}[Proof of Proposition~\ref{prop:gibbs_invariance}]
+    Using $\pi(\xi,\zeta) = \pi(\zeta)\,\pi(\xi\mid\zeta)$ and the defining property of the Dirac delta,
+    \begin{align}
+        \iint \pi(\xi,\zeta)\,K_\zeta(\xi'\mid\xi)\,\delta(\zeta'-\zeta)\,\mathrm{d}\xi\,\mathrm{d}\zeta &= \pi(\zeta')\int\pi(\xi\mid\zeta')\,K_{\zeta'}(\xi'\mid\xi)\,\mathrm{d}\xi \\
+        &= \pi(\zeta')\,\pi(\xi'\mid\zeta') = \pi(\xi',\zeta'),
+    \end{align}
+    where the invariance of $\pi(\cdot\mid\zeta')$ for $K_{\zeta'}$ has been used. For the second claim, write $\lambda = (\xi,\zeta)$. The composition has the transition density $(K_2\circ K_1)(\lambda''\mid\lambda) = \int K_2(\lambda''\mid\lambda')\,K_1(\lambda'\mid\lambda)\,\mathrm{d}\lambda'$, so
+    \begin{align}
+        \int\pi(\lambda)\,(K_2\circ K_1)(\lambda''\mid\lambda)\,\mathrm{d}\lambda &= \int\left(\int\pi(\lambda)\,K_1(\lambda'\mid\lambda)\,\mathrm{d}\lambda\right)K_2(\lambda''\mid\lambda')\,\mathrm{d}\lambda' \\
+        &= \int\pi(\lambda')\,K_2(\lambda''\mid\lambda')\,\mathrm{d}\lambda' = \pi(\lambda''),
+    \end{align}
+    where the order of integration may be exchanged because all integrands are non-negative.
+\end{proof}
+
+\section[Invariance of the conditional particle filter]{Invariance of the conditional\\ particle filter}
+\label{app:cpf_invariance}
+Throughout this section, the parameters $\theta$ are fixed, and the bootstrap particle filter with multinomial resampling is used, so the probability mass function in~\eqref{eq:pf_auxiliary_density} is
+\begin{equation}
+    r\left(a_{t-1}^{(1:N)}\mid x_{t-1}^{(1:N)},\theta,y_{t-1}\right) = \prod_{i=1}^{N}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}, \qquad t=2,\ldots,T.
+\end{equation}
+To show that the conditional particle filter leaves the smoothing distribution invariant, we return to the extended target of PMMH. Let $U$ be all the random variables of one run of the bootstrap filter, as in Section~\ref{sec:pmmh_algorithm}, with density $\psi(u\mid\theta,y_{1:T})$ given by~\eqref{eq:pf_auxiliary_density}, and let $b\in\{1,\ldots,N\}$ be the index of a selected trajectory. Dividing~\eqref{eq:extended_target_index} by the posterior $p(\theta\mid y_{1:T})$ gives, for a fixed $\theta$, the density
+\begin{equation}
+    \bar{\pi}(u,b\mid\theta,y_{1:T}) = \frac{\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})\,\tilde{w}_T^{(b)}(\theta,u,y_{1:T})}{p(y_{1:T}\mid\theta)}.
+    \label{eq:extended_target_conditional}
+\end{equation}
+The proof of Theorem~\ref{thm:pmmh_joint} already describes this density. Let $g$ be a non-negative measurable function of $(\theta,x_{0:T})$. For $(U,B)\sim\bar{\pi}(u,b\mid\theta,y_{1:T})$,
+\begin{align*}
+    E\left[g\left(\theta,X_{0:T}^{[B]}\right)\right] &= \int\sum_{b=1}^{N}g\left(\theta,x_{0:T}^{[b]}\right)\bar{\pi}(u,b\mid\theta,y_{1:T})\,\mathrm{d}u \\
+    &= \frac{1}{p(y_{1:T}\mid\theta)}\int\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T}) \\
+    &\qquad\qquad\times\sum_{b=1}^{N}\tilde{w}_T^{(b)}(\theta,u,y_{1:T})\,g\left(\theta,x_{0:T}^{[b]}\right)\mathrm{d}u \\
+    &= \frac{I(\theta)}{p(y_{1:T}\mid\theta)} \\
+    &= \int g(\theta,x_{0:T})\,\frac{p(x_{0:T},y_{1:T}\mid\theta)}{p(y_{1:T}\mid\theta)}\,\mathrm{d}x_{0:T} \\
+    &= \int g(\theta,x_{0:T})\,p(x_{0:T}\mid y_{1:T},\theta)\,\mathrm{d}x_{0:T},
+\end{align*}
+where the second equality inserts~\eqref{eq:extended_target_conditional}, the third is the definition~\eqref{eq:pmmh_trajectory_inner} of $I(\theta)$, the fourth is step (c) of that proof, and the last is Bayes' theorem. 
+Hence, if $(U,B)\sim\bar{\pi}(u,b\mid\theta,y_{1:T})$, the selected trajectory $X_{0:T}^{[B]}$ is distributed according to the smoothing distribution. Our goal is therefore to show that, if its reference trajectory is distributed according to the smoothing distribution, the conditional particle filter, up to a relabelling of the particles, produces a pair $(U,B)\sim\bar{\pi}(u,b\mid\theta,y_{1:T})$, and that its returned trajectory is the selected trajectory $X_{0:T}^{[B]}$ of this pair. 
+The next lemma is the main tool. It shows that under $\bar{\pi}$, the particles and ancestor indices that do not belong to the selected trajectory are distributed as the free particles of the conditional particle filter. This is the structure of the extended target that underlies the conditional SMC update of \cite[Section~4.3]{andrieu2010particle}; see also \cite[Proposition~16.5]{chopin2020smc}. To state it, we regroup the variables of $(u,b)$. The \emph{lineage} of $b$ consists of the indices $b_{0:T}$ of the selected trajectory at all time steps, defined by
+\begin{equation}
+    b_T = b, \qquad b_{t-1} = a_{t-1}^{(b_t)}, \quad t=T,\ldots,1,
+\end{equation}
+so that $b_0 = b_1$, since $a_0^{(i)} = i$. By~\eqref{eq:pf_trajectory}, the selected trajectory is $x_{0:T}^{[b]} = (x_0^{(b_0)},x_1^{(b_1)},\ldots,x_T^{(b_T)})$. Let $u^{-b}$ denote the remaining variables of $u$, that is, the particles $x_t^{(i)}$ with $i\ne b_t$ for $t=0,\ldots,T$, and the ancestor indices $a_{t-1}^{(i)}$ with $i\neq b_t$ for $t=2,\ldots,T$. The ancestor indices $a_{t-1}^{(b_t)} = b_{t-1}$ of the lineage are determined by $b_{1:T}$. Thus, $(u,b)$ and $(b_{1:T},x_{0:T}^{[b]},u^{-b})$ are two groupings of the same variables. The map between them is one-to-one, and for fixed values of the discrete variables, it only reorders the continuous ones. It therefore preserves the reference measure, so a density can be rewritten from one grouping to the other without a Jacobian.
+
+\begin{lemma}
+    \label{lem:extended_target_factorization}
+    With multinomial resampling, for all $u$ and $b$,
+    \begin{equation}
+        \begin{split}
+            &\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})\,\tilde{w}_T^{(b)}(\theta,u,y_{1:T}) \\
+            &\qquad= \frac{1}{N^T}\,p\left(x_{0:T}^{[b]},y_{1:T}\mid\theta\right)\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{[b]},\theta,y_{1:T}\right),
+        \end{split}
+        \label{eq:extended_target_factorization}
+    \end{equation}
+    where
+    \begin{align}
+        \psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{[b]},\theta,y_{1:T}\right) &= \prod_{i\neq b_0}\chi(x_0^{(i)}\mid\theta)\prod_{i\neq b_1}p(x_1^{(i)}\mid x_0^{(i)},\theta) \nonumber \\
+        &\quad\times\prod_{t=2}^{T}\prod_{i\neq b_t}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right).
+        \label{eq:cpf_density}
+    \end{align}
+    Moreover, $\psi^{-b}$ is a probability density in $u^{-b}$, namely the density of the free particles and ancestor indices generated by Algorithm~\ref{alg:conditional_particle_filter} when the reference trajectory $x_{0:T}^{[b]}$ is placed on the indices $b_{0:T}$ instead of on the index $1$.
+\end{lemma}
+\begin{proof}
+    With multinomial resampling, $r = \prod_{i=1}^{N}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}$ for $t\ge2$, while $r=1$ and $a_0^{(i)}=i$ for $t=1$. Inserting this into~\eqref{eq:pf_auxiliary_density} gives
+    \begin{equation}
+        \begin{split}
+            \psi(u\mid\theta,y_{1:T}) &= \prod_{i=1}^{N}\chi(x_0^{(i)}\mid\theta)\prod_{i=1}^{N}p(x_1^{(i)}\mid x_0^{(i)},\theta) \\
+            &\qquad\times\prod_{t=2}^{T}\prod_{i=1}^{N}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right).
+        \end{split}
+        \label{eq:cpf_proof_expanded}
+    \end{equation}
+    We now separate the lineage from the remaining variables:
+    \begin{align}
+        \psi(u\mid\theta,y_{1:T}) &= \chi(x_0^{(b_0)}\mid\theta)\prod_{i\neq b_0}\chi(x_0^{(i)}\mid\theta)\cdot p\left(x_1^{(b_1)}\mid x_0^{(b_1)},\theta\right)\prod_{i\neq b_1}p(x_1^{(i)}\mid x_0^{(i)},\theta) \nonumber \\
+        \times\prod_{t=2}^{T}&\Bigg(\tilde{w}_{t-1}^{(a_{t-1}^{(b_t)})}\,p\left(x_t^{(b_t)}\mid x_{t-1}^{(a_{t-1}^{(b_t)})},\theta\right)\prod_{i\neq b_t}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right)\Bigg) \label{eq:cpf_proof_split} \\
+        &= \chi(x_0^{(b_0)}\mid\theta)\prod_{i\neq b_0}\chi(x_0^{(i)}\mid\theta)\cdot p\left(x_1^{(b_1)}\mid x_0^{(b_0)},\theta\right)\prod_{i\neq b_1}p(x_1^{(i)}\mid x_0^{(i)},\theta) \nonumber \\
+        \times\prod_{t=2}^{T}&\Bigg(\tilde{w}_{t-1}^{(b_{t-1})}\,p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right) \prod_{i\neq b_t}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right)\Bigg) \label{eq:cpf_proof_lineage} \\
+        &= \chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right)\prod_{t=2}^{T}\tilde{w}_{t-1}^{(b_{t-1})} \nonumber \\
+        \times\Bigg(\prod_{i\neq b_0}&\chi(x_0^{(i)}\mid\theta)\prod_{i\neq b_1}p(x_1^{(i)}\mid x_0^{(i)},\theta) \prod_{t=2}^{T}\prod_{i\neq b_t}\tilde{w}_{t-1}^{(a_{t-1}^{(i)})}\,p\left(x_t^{(i)}\mid x_{t-1}^{(a_{t-1}^{(i)})},\theta\right)\Bigg) \label{eq:cpf_proof_reorder} \\
+        &= \chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right)\prod_{t=1}^{T-1}\tilde{w}_{t}^{(b_{t})} \nonumber \\
+        &\qquad\times\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{[b]},\theta,y_{1:T}\right). \label{eq:cpf_proof_lineage_factor}
+    \end{align}
+    In~\eqref{eq:cpf_proof_split}, the factor with $i=b_t$ is pulled out of the product over $i$ at every time step $t$. In~\eqref{eq:cpf_proof_lineage}, the definition of the lineage, $a_{t-1}^{(b_t)} = b_{t-1}$, and $x_0^{(b_1)} = x_0^{(b_0)}$, since $b_0 = b_1$, are used. In~\eqref{eq:cpf_proof_reorder}, the factors are reordered: the lineage factors first, then the remaining factors in parentheses, which are~\eqref{eq:cpf_density} term by term, that is, $\psi^{-b}$. In~\eqref{eq:cpf_proof_lineage_factor}, the index of the weights is shifted by one. Note that $\psi^{-b}$ depends on the lineage, since the free particles may descend from it and the weights $\tilde{w}_{t-1}^{(1:N)}$ depend on all particles at time $t-1$, and that, conversely, the lineage weights $\tilde{w}_t^{(b_t)}$ depend on the free particles through their normalization. This dependence is removed by $\hat{Z}$. With the bootstrap filter, $\alpha_t^{(i)} = f(y_t\mid x_t^{(i)},\theta)$, so, as in~\eqref{eq:pf_weight_identity},
+    \begin{align}
+        \hat{Z}(\theta,u,y_{1:T})\prod_{t=1}^{T-1}\tilde{w}_t^{(b_t)}\cdot\tilde{w}_T^{(b)} &= \hat{Z}(\theta,u,y_{1:T})\prod_{t=1}^{T}\tilde{w}_t^{(b_t)} \\
+        &= \prod_{t=1}^{T}\left(\frac{1}{N}\sum_{k=1}^{N}\alpha_t^{(k)}\right)\frac{\alpha_t^{(b_t)}}{\sum_{k=1}^{N}\alpha_t^{(k)}} \\
+        &= \frac{1}{N^T}\prod_{t=1}^{T}\alpha_t^{(b_t)} = \frac{1}{N^T}\prod_{t=1}^{T}f\left(y_t\mid x_t^{(b_t)},\theta\right),
+        \label{eq:cpf_proof_cancel}
+    \end{align}
+    where the first equality uses $b = b_T$. We multiply~\eqref{eq:cpf_proof_lineage_factor} by $\hat{Z}\,\tilde{w}_T^{(b)}$ and insert~\eqref{eq:cpf_proof_cancel}, omitting the arguments $(\theta,u,y_{1:T})$ of $\hat{Z}$ and $\tilde{w}_T^{(b)}$ and the arguments of $\psi^{-b}$:
+    \begin{align}
+        &\psi(u\mid\theta,y_{1:T})\,\hat{Z}\,\tilde{w}_T^{(b)} \nonumber \\
+        &\qquad= \chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right)\cdot\hat{Z}\prod_{t=1}^{T}\tilde{w}_t^{(b_t)}\cdot\psi^{-b} \\
+        &\qquad= \frac{1}{N^T}\,\chi(x_0^{(b_0)}\mid\theta)\prod_{t=1}^{T}p\left(x_t^{(b_t)}\mid x_{t-1}^{(b_{t-1})},\theta\right)f\left(y_t\mid x_t^{(b_t)},\theta\right)\cdot\psi^{-b} \\
+        &\qquad= \frac{1}{N^T}\,p\left(x_{0:T}^{[b]},y_{1:T}\mid\theta\right)\psi^{-b},
+    \end{align}
+    where the last equality is Proposition~\ref{prop:joint_density}. This proves~\eqref{eq:extended_target_factorization}.
+
+    For the second claim, read~\eqref{eq:cpf_density} forwards in time. The free initial particles are i.i.d.\ draws from $\chi$. At $t=1$, every free particle is propagated from the particle with the same index. At every $t\ge2$, every free particle draws its ancestor index independently from the normalized weights $\tilde{w}_{t-1}^{(1:N)}$, which, besides the fixed $\theta$ and $y_{t-1}$, depend only on the particles at time $t-1$, including the reference particle, and is then propagated from its ancestor. This is exactly how Algorithm~\ref{alg:conditional_particle_filter} generates the free particles. Integrating~\eqref{eq:cpf_density} over the free particles at time $T$, then over the free ancestor indices at time $T$, then over the free particles at time $T-1$, and so on, every factor integrates or sums to one, so $\psi^{-b}$ is a probability density.
+\end{proof}
+
+Dividing~\eqref{eq:extended_target_factorization} by $p(y_{1:T}\mid\theta)$ gives
+\begin{equation}
+    \bar{\pi}(u,b\mid\theta,y_{1:T}) = \frac{1}{N^T}\cdot p\left(x_{0:T}^{[b]}\mid y_{1:T},\theta\right)\cdot\psi^{-b}\left(u^{-b}\mid b_{1:T},x_{0:T}^{[b]},\theta,y_{1:T}\right).
+    \label{eq:extended_target_decomposition}
+\end{equation}
+In the coordinates $(b_{1:T},x_{0:T}^{[b]},u^{-b})$, the extended target is thus the product of three densities: the lineage $b_{1:T}$ is uniformly distributed on $\{1,\ldots,N\}^T$, the selected trajectory is distributed according to the smoothing distribution, independently of the lineage, and the remaining variables are distributed as the free particles of a conditional particle filter with this reference trajectory. In particular, this gives Theorem~\ref{thm:pmmh_joint} again for a fixed $\theta$. Theorem~\ref{thm:cpf_invariance} also follows from \cite[Theorem~5]{andrieu2010particle}. Our proof adapts the argument of \cite[Theorem~1]{lindsten2014ancestor}, which likewise places the reference on a fixed index, to the conditional particle filter without ancestor sampling.
+
+\begin{proof}[Proof of Theorem~\ref{thm:cpf_invariance}]
+    The decomposition~\eqref{eq:extended_target_decomposition} cannot be applied to Algorithm~\ref{alg:conditional_particle_filter} directly. Under $\bar{\pi}$, the lineage $b_{1:T}$ is uniformly distributed on $\{1,\ldots,N\}^T$, whereas the algorithm always places the reference on the index $1$, that is, $b_{1:T} = (1,\ldots,1)$. A run of the algorithm is therefore not distributed according to $\bar{\pi}$: particle $1$ is always the reference, while under $\bar{\pi}$ every index can carry it. The proof therefore has two steps. In step (a), we prove the claim for a variant of the algorithm that places the reference on uniformly random indices, so that~\eqref{eq:extended_target_decomposition} applies. In step (b), we show that this variant and Algorithm~\ref{alg:conditional_particle_filter} return trajectories with the same distribution, since they differ only in the labels of the particles. Throughout the proof, we write $\bar{\pi}(u,b)$ for $\bar{\pi}(u,b\mid\theta,y_{1:T})$ and $\psi^{-b}(u^{-b})$ for $\psi^{-b}(u^{-b}\mid b_{1:T},x_{0:T}^{[b]},\theta,y_{1:T})$.
+
+    \emph{(a) Random reference indices.} Consider the following variant of Algorithm~\ref{alg:conditional_particle_filter}. Draw $b_{1:T}$ uniformly from $\{1,\ldots,N\}^T$, independently of $X^*_{0:T}$, and set $b_0 = b_1$. Place the reference on the lineage, $X_t^{(b_t)} = x_t^*$ and $A_{t-1}^{(b_t)} = b_{t-1}$, and generate the free particles and ancestor indices $U^{-b}$ from $\psi^{-b}$, as described in Lemma~\ref{lem:extended_target_factorization}. Then select a new index $B$ with $P(B=b\mid U) = \tilde{w}_T^{(b)}$ and return $X_{0:T}^{[B]}$.
+
+    The variables $(b_{1:T},X^*_{0:T},U^{-b})$ are drawn one after the other, so their joint density is the product of the three densities. With $x_{0:T}^{[b]} = x^*_{0:T}$ and~\eqref{eq:extended_target_decomposition},
+    \begin{equation}
+        \underbrace{\frac{1}{N^T}}_{b_{1:T}}\cdot\underbrace{p\left(x_{0:T}^{[b]}\mid y_{1:T},\theta\right)}_{X^*_{0:T}}\cdot\underbrace{\psi^{-b}\left(u^{-b}\right)}_{U^{-b}} = \bar{\pi}(u,b), \qquad b = b_T.
+    \end{equation}
+    Since $(b_{1:T},x_{0:T}^{[b]},u^{-b})$ and $(u,b)$ are two groupings of the same variables, the complete run $U$, together with the index $b_T$ of the reference, has the density $\bar{\pi}(u,b)$. The algorithm does not use $b_T$ any further. Summing it out and using $\sum_{b=1}^{N}\tilde{w}_T^{(b)} = 1$, the run alone has the density
+    \begin{equation}
+        \begin{split}
+            \bar{\pi}(u) = \sum_{b=1}^{N}\bar{\pi}(u,b) &= \frac{\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})}{p(y_{1:T}\mid\theta)}\sum_{b=1}^{N}\tilde{w}_T^{(b)} \\
+            &= \frac{\psi(u\mid\theta,y_{1:T})\,\hat{Z}(\theta,u,y_{1:T})}{p(y_{1:T}\mid\theta)},
+        \end{split}
+    \end{equation}
+    and, by~\eqref{eq:extended_target_conditional}, the conditional distribution of the index given the run is
+    \begin{equation}
+        \bar{\pi}(b\mid u) = \frac{\bar{\pi}(u,b)}{\bar{\pi}(u)} = \tilde{w}_T^{(b)}(\theta,u,y_{1:T}).
+    \end{equation}
+    The new index $B$ is thus drawn exactly from $\bar{\pi}(b\mid U)$, so the pair $(U,B)$ has the density
+    \begin{equation}
+        \bar{\pi}(u)\,\bar{\pi}(b\mid u) = \bar{\pi}(u,b).
+    \end{equation}
+    It remains to compute the distribution of the returned trajectory $X_{0:T}^{[B]}$. Let $g$ be a non-negative function of $x_{0:T}$. Writing the integral over $u$ and the sum over $b$ in the coordinates $(b_{1:T},x_{0:T}^{[b]},u^{-b})$ and inserting~\eqref{eq:extended_target_decomposition},
+    \begin{align}
+        E\left[g\left(X_{0:T}^{[B]}\right)\right] &= \sum_{b_{1:T}}\int\int g\left(x_{0:T}^{[b]}\right)\frac{1}{N^T}\,p\left(x_{0:T}^{[b]}\mid y_{1:T},\theta\right)\psi^{-b}\left(u^{-b}\right)\mathrm{d}u^{-b}\,\mathrm{d}x_{0:T}^{[b]} \\
+        &= \sum_{b_{1:T}}\frac{1}{N^T}\int g\left(x_{0:T}\right)p\left(x_{0:T}\mid y_{1:T},\theta\right)\mathrm{d}x_{0:T} \\
+        &= \int g\left(x_{0:T}\right)p\left(x_{0:T}\mid y_{1:T},\theta\right)\mathrm{d}x_{0:T},
+    \end{align}
+    where the second equality uses that $\psi^{-b}$ is a probability density in $u^{-b}$ by Lemma~\ref{lem:extended_target_factorization}, and the third that there are $N^T$ lineages. Hence, the variant returns a trajectory distributed according to the smoothing distribution.
+
+    \emph{(b) Fixed reference index.} Fix $b_{1:T}$, and for every $t$ let $\sigma_t$ be the permutation of $\{1,\ldots,N\}$ that swaps $1$ and $b_t$, with $\sigma_0 = \sigma_1$ since $b_0 = b_1$. Note that $\sigma_t^{-1} = \sigma_t$. Given a run $(X,A)$ of the variant, define the relabelled run $(X',A')$ by
+    \begin{equation}
+        X_t'^{(\sigma_t(i))} = X_t^{(i)}, \qquad A_{t-1}'^{(\sigma_t(i))} = \sigma_{t-1}\left(A_{t-1}^{(i)}\right), \qquad i=1,\ldots,N.
+        \label{eq:cpf_relabelling}
+    \end{equation}
+    The normalized weights are functions of the particles, so they are relabelled in the same way, $\tilde{w}_t'^{(\sigma_t(i))} = \tilde{w}_t^{(i)}$. We show that the relabelled run is a run of Algorithm~\ref{alg:conditional_particle_filter}, and that it returns the same trajectory.
+
+    \emph{The relabelled run is a run of Algorithm~\ref{alg:conditional_particle_filter}.} The reference is moved to the index $1$, with the ancestor index $1$,
+    \begin{equation}
+        X_t'^{(1)} = X_t^{(b_t)} = x_t^*, \qquad A_{t-1}'^{(1)} = \sigma_{t-1}\left(A_{t-1}^{(b_t)}\right) = \sigma_{t-1}(b_{t-1}) = 1.
+    \end{equation}
+    The free initial particles are still i.i.d.\ draws from $\chi$, and at $t=1$, every free particle is still propagated from the particle with the same index, since $\sigma_0 = \sigma_1$. At $t\ge2$, for every free particle $i\neq b_t$ and every $k$,
+    \begin{equation}
+        P\left(A_{t-1}'^{(\sigma_t(i))} = k\right) = P\left(A_{t-1}^{(i)} = \sigma_{t-1}(k)\right) = \tilde{w}_{t-1}^{(\sigma_{t-1}(k))} = \tilde{w}_{t-1}'^{(k)},
+    \end{equation}
+    independently over $i$, and the particle is propagated from its ancestor,
+    \begin{equation}
+        X_t'^{(\sigma_t(i))} = X_t^{(i)} \sim p\left(\cdot\mid X_{t-1}^{(A_{t-1}^{(i)})},\theta\right) = p\left(\cdot\mid X_{t-1}'^{(A_{t-1}'^{(\sigma_t(i))})},\theta\right).
+    \end{equation}
+    This is how Algorithm~\ref{alg:conditional_particle_filter} generates its free particles. Hence, for every $b_{1:T}$, the relabelled run is distributed as a run of Algorithm~\ref{alg:conditional_particle_filter} with the reference $x^*_{0:T}$, and since this distribution does not depend on $b_{1:T}$, the same holds when $b_{1:T}$ is random.
+
+    \emph{The relabelled run returns the same trajectory.} By~\eqref{eq:cpf_relabelling}, the ancestor of $X_t'^{(\sigma_t(i))}$ is
+    \begin{equation}
+        X_{t-1}'^{(A_{t-1}'^{(\sigma_t(i))})} = X_{t-1}'^{(\sigma_{t-1}(A_{t-1}^{(i)}))} = X_{t-1}^{(A_{t-1}^{(i)})},
+    \end{equation}
+    which is the ancestor of $X_t^{(i)}$. Following the ancestors backwards from $t=T$, the trajectories coincide, $X_{0:T}'^{[\sigma_T(i)]} = X_{0:T}^{[i]}$, and their final weights coincide, $\tilde{w}_T'^{(\sigma_T(i))} = \tilde{w}_T^{(i)}$. Selecting the index $\sigma_T(B)$ in the relabelled run therefore returns the same trajectory, with the same probability, as selecting $B$ in the original run.
+
+    Together, the trajectory returned by Algorithm~\ref{alg:conditional_particle_filter} has the same distribution as the trajectory returned by the variant, which is the smoothing distribution by step (a).
+\end{proof}
+
+The proof uses multinomial resampling in two places: the factor $\tilde{w}_{t-1}^{(b_{t-1})}$ for the ancestor index of the lineage in~\eqref{eq:cpf_proof_lineage}, and the fact that the free ancestor indices do not depend on the position of the reference.
+
+\section{Moving the parameter particles}
+\label{app:move_step}
+
+\begin{proof}[Proof of Proposition~\ref{prop:move_step}]
+    Conditionally on the particles and the weights before the move, the weights $\tilde{\omega}^{(m)}$ are constants, and the only randomness comes from the moves. By the linearity of expectation, the left-hand side of~\eqref{eq:move_step} is therefore $\sum_{m=1}^{N_\theta}\tilde{\omega}^{(m)}E[g(\theta'^{(m)})\mid\theta^{(1:N_\theta)},\tilde{\omega}^{(1:N_\theta)}]$. Since $\theta'^{(m)}$ is drawn from $K(\cdot\mid\theta^{(m)})$, its conditional density is $K(\cdot\mid\theta^{(m)})$, and
+    \begin{equation}
+        E\left[g(\theta'^{(m)})\,\middle|\,\theta^{(1:N_\theta)},\tilde{\omega}^{(1:N_\theta)}\right] = \int g(\theta')\,K(\theta'\mid\theta^{(m)})\,\mathrm{d}\theta' = (Kg)(\theta^{(m)}),
+    \end{equation}
+    which gives~\eqref{eq:move_step}. For the second claim, assume first that $g\ge0$. Exchanging the order of integration and using the invariance~\eqref{eq:invariance},
+    \begin{align}
+        E_\pi[(Kg)(\theta)] &= \int\pi(\theta)\int g(\theta')\,K(\theta'\mid\theta)\,\mathrm{d}\theta'\,\mathrm{d}\theta \\
+        &= \int g(\theta')\left(\int\pi(\theta)\,K(\theta'\mid\theta)\,\mathrm{d}\theta\right)\mathrm{d}\theta' \\
+        &= \int g(\theta')\,\pi(\theta')\,\mathrm{d}\theta' = E_\pi[g(\theta)].
+    \end{align}
+    For a general $g$, the claim follows by applying this to the positive and negative parts of $g$, which have finite expectations.
+\end{proof}

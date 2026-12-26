@@ -373,6 +373,12 @@ We choose the following prior distributions for the model parameters:
     P_{i,:} &\sim \mathcal{D}(\alpha_{i,1},\ldots,\alpha_{i,K}), \qquad i=1,\ldots,K,
 \end{align}
 where $\alpha_{i,j}=1.5$ for $i\neq j$ and $\alpha_{i,i}=40$. Here, $\mathcal{TN}_{(0,\infty)}$ denotes the truncated normal distribution with support $(0,\infty)$, $\mathcal{B}$ denotes the Beta distribution, $\mathcal{IG}$ denotes the inverse gamma distribution, and $\mathcal{D}$ denotes the Dirichlet distribution.
+Since $\theta$ contains $\delta_i$ and $\phi$ rather than $\Delta_i$ and $\varphi$, the densities $p(\delta_i)$ and $p(\phi)$ in the factorization of $p(\theta)$ follow from the change of variables formula,
+\begin{equation}
+    p(\delta_i) = p_\Delta\left(e^{\delta_i}\right)e^{\delta_i}, \qquad p(\phi) = \frac{1}{2}\,p_\varphi\left(\frac{\phi+1}{2}\right),
+    \label{eq:prior_change_of_variables}
+\end{equation}
+where $p_\Delta$ and $p_\varphi$ denote the truncated normal and the Beta densities above.
 
 The priors are chosen to be informative while allowing sufficient flexibility. For $\mu_1$, $a_0$ is determined through prior elicitation, while the variance $5^2$ allows for substantial uncertainty. The prior for $\Delta_i$ allows for a wide range of possible values, but still encourages the regime means not to be too far apart. The $\mathcal{B}(6,2)$ prior for $\varphi$ favors positive persistence, as is common in financial econometrics. Additionally, previous results from \cite{pan2013testing} suggest that the choice of prior for this parameter has little effect on the posterior, so we chose hyperparameters that lie in between the values considered there.
 For $\eta^2$, we use $\mathcal{IG}(2.001,0.1)$, following a combination of the values considered in \cite{carvalho2007simulation,pan2013testing}. This prior has a large variance, allowing for a wide range of values.

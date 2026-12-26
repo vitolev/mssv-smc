@@ -72,6 +72,18 @@
 % ENG: enables positioning of objects on the page
 \usepackage{float}
 
+% SLO: postavitev plovk (slike, tabele, algoritmi) brez velikih praznin
+% ENG: float placement (figures, tables, algorithms) without large gaps
+\floatplacement{figure}{htbp}
+\floatplacement{algorithm}{htbp}
+\renewcommand{\topfraction}{0.9}       % max. share of a page for floats at the top
+\renewcommand{\bottomfraction}{0.8}    % max. share of a page for floats at the bottom
+\renewcommand{\textfraction}{0.07}     % min. share of text on a page with floats
+\renewcommand{\floatpagefraction}{0.85} % a float page has to be at least this full
+% SLO: ne raztegujemo razmikov med odstavki do dna strani
+% ENG: do not stretch the space between paragraphs to fill the page
+\raggedbottom
+
 % Set counting style
 \counterwithin{equation}{section}
 \counterwithin{figure}{section}

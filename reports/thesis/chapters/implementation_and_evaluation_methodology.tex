@@ -8,70 +8,11 @@ to generate the results presented in this thesis.
 
 \section{Implementation of the MSSV model and inference algorithms}
 
-The implementation follows a layered design.  The common interfaces are defined in
-\texttt{src/models/base.py}.  \texttt{StateSpaceModel} specifies the operations
-needed by all inference algorithms: sampling the initial and next states, and
-evaluating observation and transition densities. The associated abstract class
-\texttt{StateSpaceModelParams} defines the container of parameters of the model, class
-\texttt{StateSpaceModelState} defines the state structure and operations on it, class
-\texttt{StateSpaceModelPrior} defines the prior of the model parameters and its densities
-and \texttt{StateSpaceModelProposal} defines the proposal distributions for the parameters, used in the PMMH, PG and SMC$^2$ algorithms.
-Consequently, the filters do not depend on the details of a particular state-space model.
+The implementation separates the model from the inference algorithms. The algorithms access the model only through the abstract interfaces in \path{src/models/base.py}, which define the latent state, the parameters, their prior and proposal distributions, and the sampling and density functions of a state-space model. The MSSV model in \path{src/models/mssv.py} implements these interfaces, including the transformation to unconstrained parameters (Section~\ref{sec:pmmh_algorithm}) and the conditional parameter updates (Section~\ref{sec:mssv_conditionals}). The same algorithms can thus be applied to any state-space model that provides the operations they need.
 
-The MSSV model is implemented by the classes in
-\texttt{src/models/mssv.py}.  \texttt{MSSVParams} is an immutable parameter
-container.  It reconstructs the ordered regime means from
-$\mu_1$ and $\Delta_i$, validates the transition matrix, and provides
-constrained and unconstrained vector representations and conversions between them.
-\texttt{MSSVState} stores the continuous log-volatility
-\texttt{h\_t} and the discrete regime \texttt{s\_t} together, so that a particle
-is always a complete state.  \texttt{MSSVModel} implements the model specific
-sampling and density methods required by \texttt{StateSpaceModel}.  Its
-\texttt{MSSVPrior} supplies initial parameter particles, while
-\texttt{MSSVProposal} supplies random walk, independent, or trajectory
-conditional parameter updates.
+The algorithms of Chapter~\ref{chap:sequential_monte_carlo} are implemented in \path{src/filters/}. The bootstrap particle filter (Algorithm~\ref{alg:bootstrap_particle_filter}) and its conditional version (Algorithm~\ref{alg:conditional_particle_filter}) form the common building block, with the resampling scheme as an interchangeable component. PMMH, PG and SMC$^2$ are built on top of it. PMMH and PG run several independent chains in parallel, each with its own random number generator. In SMC$^2$, the particle filters of the parameter particles are independent of each other, so their propagation, the PMMH moves and the final filter runs for smoothing are distributed over parallel processes.
 
-Particle filtering is represented by the abstract
-\texttt{ParticleFilter} class in \texttt{src/filters/smc/base\_pf.py}.  It owns
-the model, particle count, random-number generator, and resampling strategy,
-and also provides backward reconstruction of smoothing trajectories from the
-stored particle history.  \texttt{BootstrapParticleFilter} implements the
-standard bootstrap filter (Algorithm \ref{alg:bootstrap_particle_filter}) and its conditional version,
-which fixes one particle to a reference trajectory.  
-Resampling itself is kept independent in
-\texttt{resampling.py}.  Each
-filter history stores particles, normalized weights, ancestor indices, and the
-accumulated log marginal likelihood.
-
-The PMCMC layer composes these objects rather than duplicating model logic. The PMMH is defined in \texttt{src/filters/pmcmc/pmmh.py}.
-Inside it, \texttt{PMMH\_Chain} owns one parameter chain.  At
-initialization it samples \texttt{MSSVParams} from \texttt{MSSVPrior}, runs the
-particle filter, and stores one smoothing trajectory \footnote{Actually, it samples from general definition of \texttt{StateSpaceModel}, as the implementation supports any state-space model.}.  Each subsequent step
-asks \texttt{MSSVProposal} for a parameter proposal, runs the same particle
-filter again, and accepts or rejects the proposed parameter and trajectory
-together. The experiment-facing
-wrapper is defined as \texttt{ParticleMarginalMetropolisHastings}: it creates independent random-number streams, runs multiple
-\texttt{PMMH\_Chain} instances in parallel, and writes each chain to an HDF5
-file.  A similar structure is used for PG, except that \texttt{PGS\_Chain} in \texttt{src/filters/pmcmc/pg.py} uses the conditional particle
-filter instead.  After each conditional filter run it samples a new
-trajectory and passes that trajectory to the conditional proposal in
-\texttt{MSSVProposal}. The entire wrapper is then defined as \texttt{ParticleGibbsSampler}, with a similar functionality as in PMMH.
-
-\texttt{SMC2} in \texttt{src/filters/smc2/smc2.py} adds a second particle
-population around the existing particle filter.  A \texttt{ThetaParticle}
-contains one parameter value, its associated state particles, and its
-parameter weight.  At every observation, \texttt{SMC2} propagates the state
-particles and adds their incremental particle filter likelihood to the
-parameter weight.  When the parameter effective sample size falls below the
-configured threshold, parameter particles are resampled and rejuvenated using
-\texttt{MSSVProposal}. The parameter histories, effective sample sizes, resampling times, state particles and final smoothing trajectories are stored in the separate HDF5 files.
-
-The scripts in \texttt{experiments/} run the experiments.  They read the
-settings from a YAML file, load the data, create the MSSV model and bootstrap
-particle filter, and then start PMMH, PG, or SMC$^2$.  The same source code is
-used for synthetic, Bitcoin, and S\&P~500 data; only the data and settings
-change.  Separate utilities generate synthetic data and produce diagnostic
-plots.  The scripts also set the random seed, logging, and output directories.
+The scripts in \path{experiments/} read the settings from a configuration file, load the data, run the selected algorithm with a fixed random seed, and store the results in HDF5 files. The same code is used for the synthetic, Bitcoin and S\&P~500 data, and only the data and the settings differ.
 
 \section{Datasets}
 
@@ -122,7 +63,7 @@ To obtain the realized variance series, we used the Oxford-Man Institute
 realized volatility indices \cite{oxfordman2022realizedvolatility}.  The data
 were retrieved from the archived download of the Oxford-Man Institute
 website. The data contains already calculated realized variances for the S\&P~500 index, based on 5-minute intraday returns, from January 3, 2000 to February 25, 2022.
-Additionally, we managed to find a small dataset of 1-minute intraday values of the S\&P~500 index from September 30, 2022 to September 29, 2023. To stay consistent with the Oxford-Man data, we aggregated it to 5-minute intraday returns and calculated the realized variance for that period from those.
+Additionally, we used a dataset of 1-minute intraday values of the S\&P~500 index from September 30, 2022 to September 29, 2023. To stay consistent with the Oxford-Man data, we aggregated it to 5-minute intraday returns and calculated the realized variance for that period from them.
 Using these two datasets we calculated factor
 \[
 c = \frac{\frac{1}{T}\sum_{t=1}^T \left(Y_t - \hat{\mu}_t\right)^2}{\frac{1}{T}\sum_{t=1}^T RV_t^{(m)}} = 1.4254
@@ -145,13 +86,13 @@ the logarithm of the corresponding variance,
 a_0 = 2\log\left(\sigma_{\mathrm{prior}}\right)
     = \log\left(\sigma_{\mathrm{prior}}^2\right).
 \]
-Thus, we set the prior mean of the first regime to the average historical volatility. For Bitcoin data this results in
+Thus, the prior of $\mu_1$ is centered at the logarithm of the historical variance. For Bitcoin data this results in
 \[
-\sigma_{\mathrm{prior}} = 0.04098, \qquad a_0 = -6.3896,
+\sigma_{\mathrm{prior}} = 0.09404, \qquad a_0 = -4.7280,
 \]
 while for S\&P~500 data we get
 \[
-\sigma_{\mathrm{prior}} = 0.01216, \qquad a_0 = -8.8192.
+\sigma_{\mathrm{prior}} = 0.01185, \qquad a_0 = -8.8701.
 \]
 
 \section{Evaluation methodology}
@@ -168,7 +109,7 @@ Since the data generating parameters and latent trajectories are known, they pro
 For each model parameter, posterior summaries are compared with the corresponding data generating value. We report the posterior mean and central 95\% credible interval, and assess whether the true value is contained within the interval.
 
 Since $h_t$ represents the log variance, with $\sigma_t^2 = \exp(h_t)$, there are several possible ways to evaluate the accuracy of the inferred volatility. We focus on variance rather than volatility or log variance because realized variance, which is used as a proxy for the latent variance in the financial data application, is measured on the variance scale.
-We consider the following two losses:
+We consider the following two losses \cite[Section~3]{hansen2005forecast}:
 \begin{align*}
     \operatorname{MSE} &=
     \frac{1}{T}\sum_{t=1}^T
@@ -182,28 +123,30 @@ We consider the following two losses:
 \end{align*}
 where $\hat{\sigma}_t^2$ denotes the estimated variance, while $\sigma_t^2$ denotes the true variance. The first loss is the mean squared error of the variance, and the second is the QLIKE loss, a commonly used loss for evaluating volatility models.
 
-For PMMH and PG, which are offline methods, we can evaluate only the smoothing distribution
+For PMMH and PG, which are offline methods (Section~\ref{sec:parameter_inference_overview}), we can evaluate only the smoothing distribution
 $p(h_{0:T},s_{0:T}\mid y_{1:T})$, obtained after processing the complete dataset. The point estimate of the variance is obtained by transforming the posterior distribution and taking the expectations
 \[
     \hat{\sigma}_{t|T}^2 = E[\exp(h_t)\mid y_{1:T}].
 \]
-Using the smoothing estimates, we calculate the two losses for the entire time series.
+The smoothing estimates of all states are available only after the last observation, so each of the two losses is a single number, computed over the entire time series.
 
-In addition to smoothing, SMC$^2$ allows us to evaluate filtering and one-step-ahead predictive performance sequentially. We therefore report the two losses for the smoothing estimates over the entire time series, as well as the evolution of the filtering and predictive losses over time.
-
-For filtering, the posterior distribution at time $t$ is given by
-$p(h_t,s_t\mid y_{1:t})$. The corresponding point estimate of the variance then
+For SMC$^2$, we compute the smoothing losses in the same way, at the final time. In addition, SMC$^2$ provides the filtering distribution $p(h_t,s_t\mid y_{1:t})$ and the one-step-ahead predictive distribution $p(h_{t+1},s_{t+1}\mid y_{1:t})$ at every time step. The corresponding point estimates of the variance are
 \[
-    \hat{\sigma}_{t|t}^2 = E[\exp(h_t)\mid y_{1:t}].
+    \hat{\sigma}_{t|t}^2 = E[\exp(h_t)\mid y_{1:t}] \qquad \text{and} \qquad \hat{\sigma}_{t+1|t}^2 = E[\exp(h_{t+1})\mid y_{1:t}].
 \]
-At each time step, we compare these estimates with the corresponding true values and calculate the two losses. This allows us to examine how the accuracy of the filtered volatility estimates evolves as new observations become available.
-
-Similarly, SMC$^2$ enables us to compute the one-step-ahead predictive distributions
-$p(h_{t+1},s_{t+1}\mid y_{1:t})$. The predictive point estimate is obtained as
-\[
-    \hat{\sigma}_{t+1|t}^2 = E[\exp(h_{t+1})\mid y_{1:t}].
-\]
-These estimates are compared with the corresponding true values at time $t+1$, allowing us to evaluate the one-step-ahead predictive performance of the model as new observations become available.
+Since these estimates become available one at a time, we report their losses as running averages. For filtering, the losses up to time $n=1,\ldots,T$ are
+\begin{align*}
+    \operatorname{MSE}_n &=
+    \frac{1}{n}\sum_{t=1}^n
+    \left(\hat{\sigma}_{t|t}^2-\sigma_t^2\right)^2, \\
+    \operatorname{QLIKE}_n &=
+    \frac{1}{n}\sum_{t=1}^n
+    \left(
+    \log\hat{\sigma}_{t|t}^2+
+    \frac{\sigma_t^2}{\hat{\sigma}_{t|t}^2}
+    \right),
+\end{align*}
+and for prediction, $\hat{\sigma}_{t|t}^2$ is replaced by $\hat{\sigma}_{t|t-1}^2$, the prediction of the variance at time $t$ made at time $t-1$. The running averages show how the accuracy evolves as new observations become available. At $n=T$, they average over the entire time series and are directly comparable with the smoothing losses.
 
 Finally, for the latent regime, we evaluate the smoothing estimates. We report the posterior probabilities of each regime, as well as the posterior mode
 \[
@@ -220,7 +163,7 @@ Unlike the synthetic data experiments, the true parameter values and latent traj
 
 For model parameters, we therefore report posterior summaries, consisting of the posterior mean and central 95\% credible interval, to describe the uncertainty associated with the parameter estimates.
 
-For the latent volatility, we evaluate the performance using the same two losses as in the synthetic data evaluation, but now the true variance is replaced by a proxy measure of realized variance, as justified in Section \ref{sec:realized_variance}. Specifically,
+For the latent volatility, we evaluate the performance using the same two losses as in the synthetic data evaluation, but now the true variance is replaced by the realized variance as a proxy, as justified in Section \ref{sec:realized_variance}. Specifically,
 \begin{align*}
     \operatorname{MSE}_{RV} &=
     \frac{1}{T}\sum_{t=1}^T
@@ -234,9 +177,9 @@ For the latent volatility, we evaluate the performance using the same two losses
 \end{align*}
 For the S\&P~500 data, $RV_t$ here denotes the scaled realized variance $c\,RV_t^{(m)}$ with the factor $c$ from Section~\ref{sec:overnight_returns}, so that it is comparable with the close-to-close variance. For Bitcoin, which trades continuously, no scaling is needed. Since realized variance is an imperfect proxy for the latent variance, these losses should be interpreted as measures of agreement between the inferred variance and the realized variance proxy, rather than as direct measures of the accuracy of the latent variance estimates.
 
-The workflow for evaluating PMMH and PG is similar to that of the synthetic data and we only report the losses for the smoothing estimates over the entire time series. For SMC$^2$, we additionally report the evolution of the filtering and predictive losses over time, just as in the synthetic data evaluation. 
+As for the synthetic data, we report the smoothing losses over the entire time series for all three algorithms, and the running averages of the filtering and predictive losses for SMC$^2$. Days without an available realized variance are left out of all averages.
 
-Finally, for the latent regime, we report the posterior probabilities of each regime and the posterior mode obtained from the smoothing distributions. Since the regimes are unobservable modelling assumptions, there is no direct way to evaluate the accuracy of the inferred regime sequence. However, we can examine the timing of inferred regime changes and compare them with known economic events, such as financial crises or market shocks, to assess whether the identified regimes are consistent with real-world market conditions.
+Finally, for the latent regime, we report the posterior probabilities of each regime and the posterior mode obtained from the smoothing distributions. Since the true regimes are unobserved, there is no direct way to evaluate the accuracy of the inferred regime sequence. However, we can examine the timing of inferred regime changes and compare them with known economic events, such as financial crises or market shocks, to assess whether the identified regimes are consistent with real-world market conditions.
 
 
 \section{Simulation settings}
@@ -254,16 +197,17 @@ counts were used for PG to make the comparison between the two PMCMC
 methods more consistent.
 
 Each synthetic data PMMH and PG experiment consisted of $C=16$ independent
-parallel chains.  Each chain was run for $M=10000$ iterations, of which the
+parallel chains.  Each chain was run for $M=10{,}000$ iterations, of which the
 first $5000$ were discarded as burn-in. On the other hand, the
-real data experiments used $C=32$ chains, $M=20000$ iterations per chain, and a burn-in
-of $10000$ iterations.  Thus, the retained output contains $5000$ draws per
-chain for synthetic data and $10000$ draws per chain for each real dataset.
-Across all chains this gives 80000 and 320000 retained draws, respectively.
+real data experiments used $C=32$ chains, $M=20{,}000$ iterations per chain, and a burn-in
+of $10{,}000$ iterations.  Thus, the retained output contains $5000$ draws per
+chain for synthetic data and $10{,}000$ draws per chain for each real dataset.
+Across all chains this gives $80{,}000$ and $320{,}000$ retained draws, respectively.
+The initial parameters of every chain are drawn from the prior. In PG, the persistence $\phi$ is updated by $10$ Metropolis-within-Gibbs steps~\eqref{eq:mssv_phi_step} per iteration.
 
-For the proposal distribution $q(\theta^* \mid \theta)$ used in PMMH step update, we use random walk on the unconstrained
-version of parameters such that $\theta^* = \theta + \varepsilon$, where $\varepsilon \sim \mathcal{N}(0, \Sigma)$ where 
-$\Sigma$ is a covariance matrix chosen as
+For the proposal distribution $q(\theta' \mid \theta)$ used in the PMMH update, we use the Gaussian random walk on the unconstrained
+parameters~\eqref{eq:pmmh_proposal}, $\tau(\theta') = \tau(\theta) + \varepsilon$ with $\varepsilon \sim \mathcal{N}(0, \Sigma)$. For $K=2$, the coordinates of
+$\tau(\theta)$ are ordered as $\left(\mu_1,\ \delta_2,\ \operatorname{artanh}\phi,\ \log\eta^2,\ \log(p_{11}/p_{12}),\ \log(p_{21}/p_{22})\right)$, and the covariance matrix is chosen as
 \[
 \Sigma = \begin{bmatrix}
 0.0400 & -0.0054 & -0.0029 & 0.0007 & 0.0136 & -0.0057 \\
@@ -274,8 +218,8 @@ $\Sigma$ is a covariance matrix chosen as
 -0.0057 & 0.0147 & 0.0032 & -0.0046 & -0.0320 & 0.0900
 \end{bmatrix}
 \]
-This matrix was obtained by first running a shorter prior experiment and noting the correlation matrix of posterior samples $R$. Then we manually chose the diagonal matrix of standard deviations $D$, 
-such that we obtained reasonable step size for the random walk. The final covariance matrix is then $\Sigma = DRD$. The same covariance matrix was used for both synthetic and real data.
+This matrix was obtained by first running a shorter pilot run and computing the correlation matrix $\Lambda$ of the posterior samples. Then we manually chose the diagonal matrix of standard deviations $D$
+such that we obtained a reasonable step size for the random walk. The final covariance matrix is then $\Sigma = D\Lambda D$. The same covariance matrix was used for both synthetic and real data.
 
 SMC$^2$ uses a different computational structure and consequently has no
 separate burn-in or user-specified number of MCMC iterations.  It processes
@@ -286,8 +230,12 @@ used $(N_x,N_\theta)=(2000,4000)$, while both real-data experiments used
 $(N_x,N_\theta)=(8000,8000)$.  Parameter particles were resampled whenever
 their effective sample size fell below $\gamma N_\theta$, with
 $\gamma=0.5$.  After each such resampling event, $R=10$ MCMC rejuvenation
-steps were applied to every parameter particle. The value
-\texttt{x\_save\_factor}=5 was used only to control how many state particles
-were stored in the HDF5 history, to reduce the size of the output files.
+steps were applied to every parameter particle. For the stored output
+(Section~\ref{sec:complexity}), we used $L=5N_x$ equally weighted
+particles per time step for the filtering and predictive distributions, and
+$J=5$ trajectories per parameter particle for the smoothing distribution at
+the final time. This gives $L=10{,}000$ particles and $N_\theta J=20{,}000$
+trajectories for synthetic data, and $L=40{,}000$ particles and
+$N_\theta J=40{,}000$ trajectories for real data.
 
-All experiments were executed on the SLING computing cluster on nodes with AMD EPYC 9745 (128c, 2.4 GHz) processor and 1TB of RAM.
+Every experiment was run with the same fixed random seed, from which the seeds of the individual chains and parallel processes are generated. All experiments were executed on the SLING computing cluster on nodes with AMD EPYC 9745 (128c, 2.4 GHz) processor and 1TB of RAM.
